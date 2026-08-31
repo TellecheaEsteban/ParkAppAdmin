@@ -1,0 +1,41 @@
+{
+  "periodMetrics": [
+    { "label": "Total reservas", "value": "2.041", "sub": "Agosto 2026" },
+    { "label": "Tasa completada", "value": "85.6%", "sub": "+3% vs julio" },
+    { "label": "No-show rate", "value": "3.9%", "sub": "+0.4% vs julio" },
+    { "label": "Ticket promedio", "value": "$3.840", "sub": "+8% vs julio" },
+    { "label": "Duración promedio", "value": "3h 22m", "sub": "reservas completadas" }
+  ],
+  "reservasDiarias": [
+    { "date": "08 Ago", "reservas": 312 },
+    { "date": "09 Ago", "reservas": 298 },
+    { "date": "10 Ago", "reservas": 334 },
+    { "date": "11 Ago", "reservas": 289 },
+    { "date": "12 Ago", "reservas": 321 },
+    { "date": "13 Ago", "reservas": 345 },
+    { "date": "14 Ago", "reservas": 187 }
+  ],
+  "comisionesMensuales": [
+    { "mes": "Mar", "comisiones": 2840000 },
+    { "mes": "Abr", "comisiones": 3120000 },
+    { "mes": "May", "comisiones": 3540000 },
+    { "mes": "Jun", "comisiones": 3890000 },
+    { "mes": "Jul", "comisiones": 4230000 },
+    { "mes": "Ago", "comisiones": 1980000 }
+  ],
+  "usuariosActivos": [
+    { "mes": "Mar", "activos": 1240 },
+    { "mes": "Abr", "activos": 1480 },
+    { "mes": "May", "activos": 1720 },
+    { "mes": "Jun", "activos": 2010 },
+    { "mes": "Jul", "activos": 2280 },
+    { "mes": "Ago", "activos": 2390 }
+  ],
+  "reservasPorCiudad": [
+    { "city": "CABA", "count": 1580, "pct": 77 },
+    { "city": "La Plata", "count": 241, "pct": 12 },
+    { "city": "Mar del Plata", "count": 102, "pct": 5 },
+    { "city": "San Isidro", "count": 67, "pct": 3 },
+    { "city": "Bahía Blanca", "count": 51, "pct": 3 }
+  ]
+}

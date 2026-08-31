@@ -1,0 +1,9 @@
+[
+  { "id": 1, "name": "Cubierto", "enabled": true },
+  { "id": 2, "name": "Seguridad 24h", "enabled": true },
+  { "id": 3, "name": "Cámaras", "enabled": true },
+  { "id": 4, "name": "Carga eléctrica", "enabled": false },
+  { "id": 5, "name": "Accesibilidad", "enabled": true },
+  { "id": 6, "name": "Lavado", "enabled": false },
+  { "id": 7, "name": "24 horas", "enabled": true }
+]

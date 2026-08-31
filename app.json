@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "ParkAppAdmin",
+    "slug": "parkapp-admin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.parkappadmin"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

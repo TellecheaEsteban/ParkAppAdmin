@@ -1,0 +1,7 @@
+[
+  { "id": 1, "name": "Auto", "enabled": true },
+  { "id": 2, "name": "Moto", "enabled": true },
+  { "id": 3, "name": "Pickup", "enabled": true },
+  { "id": 4, "name": "SUV", "enabled": true },
+  { "id": 5, "name": "Utilitario", "enabled": false }
+]

@@ -1,0 +1,24 @@
+{
+  "INC-1084": [
+    { "time": "2026-08-14 13:15", "user": "Sistema", "action": "Incidencia creada automáticamente desde reserva no honrada (#82735)" }
+  ],
+  "INC-1083": [
+    { "time": "2026-08-14 10:30", "user": "Sistema", "action": "Incidencia creada automáticamente desde no-show disputado (#82732)" },
+    { "time": "2026-08-14 10:35", "user": "María Admin", "action": "Incidencia asignada a Lucía Gómez. Prioridad: Media" },
+    { "time": "2026-08-14 11:10", "user": "Lucía Gómez", "action": "Contactado el parking. Esperando confirmación de disponibilidad." }
+  ],
+  "INC-1082": [
+    { "time": "2026-08-13 16:00", "user": "Sistema", "action": "Incidencia creada desde reclamo de disputa de precio" },
+    { "time": "2026-08-13 16:20", "user": "Carlos Ruiz", "action": "Solicitada aclaración al usuario sobre el monto cobrado." }
+  ],
+  "INC-1081": [
+    { "time": "2026-08-12 11:00", "user": "Sistema", "action": "Incidencia creada desde reporte de problema de QR" },
+    { "time": "2026-08-12 11:05", "user": "María Admin", "action": "Incidencia asignada a Lucía Gómez. Prioridad: Alta" },
+    { "time": "2026-08-14 10:15", "user": "Carlos Ruiz", "action": "Usuario confirmó resolución. Incidencia marcada como resuelta." }
+  ],
+  "INC-1080": [
+    { "time": "2026-08-11 09:45", "user": "Sistema", "action": "Incidencia creada desde error de check-in" },
+    { "time": "2026-08-11 10:00", "user": "Carlos Ruiz", "action": "Corrección manual del check-in aplicada con auditoría." },
+    { "time": "2026-08-11 10:05", "user": "Carlos Ruiz", "action": "Incidencia cerrada." }
+  ]
+}

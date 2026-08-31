@@ -1,0 +1,25 @@
+{
+  "kpis": [
+    { "label": "Reservas activas ahora", "value": "23", "sub": "en curso", "color": "green" },
+    { "label": "Parkings pausados", "value": "1", "sub": "Parking Mar del Plata", "color": "amber" },
+    { "label": "Capacidad crítica", "value": "2", "sub": "< 10% disponible", "color": "red" },
+    { "label": "Errores recientes (24h)", "value": "3", "sub": "QR: 2 · Check-in: 1", "color": "amber" }
+  ],
+  "activeReservations": [
+    { "id": "#82733", "user": "Camila Torres", "parking": "Parking Belgrano R", "desde": "15:28", "hasta": "19:30" },
+    { "id": "#82738", "user": "Facundo Díaz", "parking": "Parking Centro", "desde": "16:00", "hasta": "20:00" },
+    { "id": "#82739", "user": "Ana Lucía Méndez", "parking": "Parking Microcentro", "desde": "14:00", "hasta": "19:00" }
+  ],
+  "moreActiveCount": 20,
+  "parkingStates": [
+    { "label": "Activos", "count": 6, "color": "emerald" },
+    { "label": "Pend. aprobación", "count": 2, "color": "amber" },
+    { "label": "Suspendidos", "count": 1, "color": "red" },
+    { "label": "Cap. crítica", "count": 2, "color": "orange" }
+  ],
+  "openIncidents": [
+    { "id": "INC-1084", "label": "Reserva no honrada", "parking": "Parking Centro", "time": "hace 45 min", "priority": "HIGH" },
+    { "id": "INC-1083", "label": "No-show disputado", "parking": "Parking Palermo", "time": "hace 3h", "priority": "MEDIUM" }
+  ],
+  "systemServices": ["API Core", "Reservas", "QR Engine", "Notificaciones", "Inventario", "Jobs"]
+}

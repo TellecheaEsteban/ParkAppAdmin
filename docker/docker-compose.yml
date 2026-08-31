@@ -1,0 +1,57 @@
+name: parkappadmin
+
+services:
+  # Metro dev server (JS bundler). Connect a physical device / emulator that
+  # already has the custom dev build installed (see docker/Makefile "apk"
+  # target, or `npx expo run:android` on the host, to get that build —
+  # Expo Go does NOT work once native modules are added, see AGENTS.md).
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    image: parkappadmin-native:dev
+    working_dir: /app
+    env_file:
+      - ../.env
+    environment:
+      # Lets a device on the LAN resolve the bundler; override with your
+      # machine's LAN IP if auto-detection picks the wrong interface.
+      - REACT_NATIVE_PACKAGER_HOSTNAME=${REACT_NATIVE_PACKAGER_HOSTNAME:-}
+    ports:
+      - "8081:8081" # Metro bundler
+      - "19000:19000" # Expo dev tools / manifest
+      - "19001:19001"
+      - "19002:19002"
+    volumes:
+      - ..:/app
+      - node_modules:/app/node_modules
+      - gradle-cache:/home/appuser/.gradle
+    command: ["npx", "expo", "start"]
+
+  # One-off container for native Android work: `expo prebuild`, gradlew
+  # assembleDebug/assembleRelease, bundleRelease, clean, etc. See
+  # docker/Makefile for the shortcuts (make apk, make prebuild, ...).
+  android:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    image: parkappadmin-native:dev
+    working_dir: /app
+    env_file:
+      - ../.env
+    volumes:
+      - ..:/app
+      - node_modules:/app/node_modules
+      - gradle-cache:/home/appuser/.gradle
+    entrypoint: []
+    command: ["true"]
+
+volumes:
+  node_modules:
+  gradle-cache:

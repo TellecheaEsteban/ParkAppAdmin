@@ -1,0 +1,6 @@
+{
+  "USER_NO_SHOW": { "label": "No-show usuario", "description": "Penalización equivalente al 50% del valor de la reserva cuando el usuario no se presenta." },
+  "USER_LATE_CANCELLATION": { "label": "Cancelación tardía", "description": "Penalización fija de $500 por cancelación con menos de 15 minutos de anticipación." },
+  "PARKING_RESERVATION_NOT_HONORED": { "label": "Reserva no honrada", "description": "Penalización equivalente al 100% del valor de la reserva cuando el parking no puede garantizar el lugar." },
+  "MANUAL_ADJUSTMENT": { "label": "Ajuste manual", "description": "Ajuste manual aplicado por el equipo interno de la plataforma." }
+}

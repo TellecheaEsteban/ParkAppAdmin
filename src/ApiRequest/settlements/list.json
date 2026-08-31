@@ -1,0 +1,7 @@
+[
+  { "id": "LIQ-0089", "parking": "Parking Centro", "period": "Agosto 2026", "reservations": 184, "commissions": 92000, "parkingPenalties": 10000, "adjustments": -5000, "total": 97000, "status": "PENDING" },
+  { "id": "LIQ-0088", "parking": "Parking Palermo", "period": "Agosto 2026", "reservations": 97, "commissions": 48500, "parkingPenalties": 0, "adjustments": 0, "total": 48500, "status": "PENDING" },
+  { "id": "LIQ-0087", "parking": "Parking Microcentro", "period": "Julio 2026", "reservations": 312, "commissions": 156000, "parkingPenalties": 5000, "adjustments": 2000, "total": 163000, "status": "PAID" },
+  { "id": "LIQ-0086", "parking": "Parking Belgrano R", "period": "Julio 2026", "reservations": 123, "commissions": 55350, "parkingPenalties": 0, "adjustments": -1000, "total": 54350, "status": "PAID" },
+  { "id": "LIQ-0085", "parking": "Parking San Isidro", "period": "Julio 2026", "reservations": 67, "commissions": 33500, "parkingPenalties": 0, "adjustments": 0, "total": 33500, "status": "DISPUTED" }
+]

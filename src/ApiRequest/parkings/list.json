@@ -1,0 +1,145 @@
+[
+  {
+    "id": "PKG-001",
+    "name": "Parking Centro",
+    "address": "Av. Corrientes 1234",
+    "city": "CABA",
+    "status": "ACTIVE",
+    "capacity": 120,
+    "marketplaceCapacity": 80,
+    "reservasMonth": 184,
+    "commission": 400,
+    "rating": 4.7,
+    "createdAt": "2025-03-15",
+    "score": 92,
+    "services": [
+      "Cubierto",
+      "Seguridad 24h",
+      "Cámaras",
+      "Accesibilidad"
+    ]
+  },
+  {
+    "id": "PKG-002",
+    "name": "Parking Palermo",
+    "address": "Thames 892",
+    "city": "CABA",
+    "status": "ACTIVE",
+    "capacity": 60,
+    "marketplaceCapacity": 45,
+    "reservasMonth": 97,
+    "commission": 500,
+    "rating": 4.5,
+    "createdAt": "2025-04-02",
+    "score": 88,
+    "services": [
+      "Cubierto",
+      "Cámaras"
+    ]
+  },
+  {
+    "id": "PKG-003",
+    "name": "Parking La Plata Norte",
+    "address": "Av. 7 N° 1402",
+    "city": "La Plata",
+    "status": "PENDING_APPROVAL",
+    "capacity": 90,
+    "marketplaceCapacity": 60,
+    "reservasMonth": 0,
+    "commission": 500,
+    "rating": null,
+    "createdAt": "2026-08-10",
+    "score": null,
+    "services": []
+  },
+  {
+    "id": "PKG-004",
+    "name": "Parking Mar del Plata Centro",
+    "address": "San Martín 2500",
+    "city": "Mar del Plata",
+    "status": "SUSPENDED",
+    "capacity": 200,
+    "marketplaceCapacity": 100,
+    "reservasMonth": 0,
+    "commission": 400,
+    "rating": 3.2,
+    "createdAt": "2025-06-20",
+    "score": 41,
+    "services": [
+      "Al aire libre"
+    ]
+  },
+  {
+    "id": "PKG-005",
+    "name": "Parking Belgrano R",
+    "address": "Cabildo 2341",
+    "city": "CABA",
+    "status": "ACTIVE",
+    "capacity": 75,
+    "marketplaceCapacity": 55,
+    "reservasMonth": 123,
+    "commission": 450,
+    "rating": 4.8,
+    "createdAt": "2025-05-11",
+    "score": 96,
+    "services": [
+      "Cubierto",
+      "Seguridad 24h",
+      "Accesibilidad"
+    ]
+  },
+  {
+    "id": "PKG-006",
+    "name": "Parking Microcentro",
+    "address": "Florida 540",
+    "city": "CABA",
+    "status": "ACTIVE",
+    "capacity": 180,
+    "marketplaceCapacity": 120,
+    "reservasMonth": 312,
+    "commission": 500,
+    "rating": 4.3,
+    "createdAt": "2025-02-28",
+    "score": 79,
+    "services": [
+      "Cubierto",
+      "24 horas"
+    ]
+  },
+  {
+    "id": "PKG-007",
+    "name": "Parking San Isidro",
+    "address": "Av. del Libertador 16000",
+    "city": "San Isidro",
+    "status": "ACTIVE",
+    "capacity": 50,
+    "marketplaceCapacity": 40,
+    "reservasMonth": 67,
+    "commission": 500,
+    "rating": 4.9,
+    "createdAt": "2025-07-01",
+    "score": 98,
+    "services": [
+      "Cubierto",
+      "Seguridad 24h",
+      "Cámaras",
+      "Accesibilidad",
+      "24 horas"
+    ]
+  },
+  {
+    "id": "PKG-008",
+    "name": "Parking Bahía Blanca",
+    "address": "Alem 820",
+    "city": "Bahía Blanca",
+    "status": "PENDING_APPROVAL",
+    "capacity": 110,
+    "marketplaceCapacity": 70,
+    "reservasMonth": 0,
+    "commission": 500,
+    "rating": null,
+    "createdAt": "2026-08-12",
+    "score": null,
+    "services": []
+  }
+]

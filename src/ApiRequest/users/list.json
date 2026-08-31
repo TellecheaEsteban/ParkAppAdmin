@@ -1,0 +1,58 @@
+[
+  {
+    "id": "USR-0091", "name": "Facundo Díaz", "email": "facundo.diaz@gmail.com", "phone": "+54 11 5523-4401",
+    "vehicles": [
+      { "plate": "AB123CD", "type": "Auto", "brand": "Volkswagen", "model": "Golf" },
+      { "plate": "AC901XZ", "type": "Moto", "brand": "Honda", "model": "CB500" }
+    ],
+    "reservas": 34, "noShows": 1, "penalties": 0, "status": "ACTIVE", "createdAt": "2025-08-14"
+  },
+  {
+    "id": "USR-0184", "name": "Valentina Rossi", "email": "v.rossi@outlook.com", "phone": "+54 11 4478-9020",
+    "vehicles": [
+      { "plate": "XY456FG", "type": "SUV", "brand": "Toyota", "model": "RAV4" }
+    ],
+    "reservas": 12, "noShows": 0, "penalties": 0, "status": "ACTIVE", "createdAt": "2025-10-02"
+  },
+  {
+    "id": "USR-0273", "name": "Matías Fernández", "email": "matias.f@hotmail.com", "phone": "+54 11 6601-3312",
+    "vehicles": [
+      { "plate": "NP345LM", "type": "Auto", "brand": "Ford", "model": "Fiesta" },
+      { "plate": "QW778RT", "type": "Pickup", "brand": "Toyota", "model": "Hilux" },
+      { "plate": "ZX210VB", "type": "Auto", "brand": "Chevrolet", "model": "Onix" }
+    ],
+    "reservas": 8, "noShows": 5, "penalties": 2, "status": "SUSPENDED", "createdAt": "2025-12-20"
+  },
+  {
+    "id": "USR-0312", "name": "Camila Torres", "email": "camila.torres@gmail.com", "phone": "+54 11 4421-7700",
+    "vehicles": [
+      { "plate": "QR789HI", "type": "Auto", "brand": "Peugeot", "model": "208" }
+    ],
+    "reservas": 56, "noShows": 0, "penalties": 0, "status": "ACTIVE", "createdAt": "2025-07-08"
+  },
+  {
+    "id": "USR-0455", "name": "Rodrigo Blanco", "email": "rodrigo.b@icloud.com", "phone": "+54 221 445-8831",
+    "vehicles": [
+      { "plate": "ST678OP", "type": "Auto", "brand": "Renault", "model": "Sandero" },
+      { "plate": "SU112CD", "type": "Utilitario", "brand": "Fiat", "model": "Fiorino" }
+    ],
+    "reservas": 3, "noShows": 0, "penalties": 1, "status": "ACTIVE", "createdAt": "2026-01-30"
+  },
+  {
+    "id": "USR-0521", "name": "Ana Lucía Méndez", "email": "almendes@gmail.com", "phone": "+54 11 5594-2210",
+    "vehicles": [
+      { "plate": "LM012JK", "type": "Auto", "brand": "Volkswagen", "model": "Polo" }
+    ],
+    "reservas": 89, "noShows": 2, "penalties": 1, "status": "ACTIVE", "createdAt": "2025-05-17"
+  },
+  {
+    "id": "USR-0678", "name": "Sebastián Cruz", "email": "s.cruz@empresa.com", "phone": "+54 11 4498-1122",
+    "vehicles": [
+      { "plate": "UV901QR", "type": "SUV", "brand": "Jeep", "model": "Compass" },
+      { "plate": "UW223LK", "type": "Auto", "brand": "Honda", "model": "Civic" },
+      { "plate": "UX445MN", "type": "Moto", "brand": "Yamaha", "model": "MT-03" },
+      { "plate": "UY667OP", "type": "Auto", "brand": "Fiat", "model": "Cronos" }
+    ],
+    "reservas": 21, "noShows": 8, "penalties": 3, "status": "BLOCKED", "createdAt": "2025-11-25"
+  }
+]

@@ -1,0 +1,49 @@
+{
+  "kpis": [
+    { "label": "Estacionamientos activos", "value": "6", "sub": "de 8 totales", "trend": 20, "color": "green" },
+    { "label": "Usuarios registrados", "value": "2.390", "sub": "plataforma", "trend": 9, "color": "blue" },
+    { "label": "Reservas hoy", "value": "187", "sub": "a las 18:00 hs", "trend": -8, "color": "teal" },
+    { "label": "Reservas este mes", "value": "2.041", "sub": "agosto 2026", "trend": 12, "color": "purple" },
+    { "label": "Completadas", "value": "1.748", "sub": "85.6% tasa", "trend": 3, "color": "green" },
+    { "label": "Canceladas", "value": "213", "sub": "10.4% tasa", "trend": -5, "color": "amber" },
+    { "label": "No-shows", "value": "80", "sub": "3.9% tasa", "trend": 2, "color": "red" },
+    { "label": "Comisiones plataforma", "value": "$1.020.500", "sub": "mes actual", "trend": 14, "color": "teal" },
+    { "label": "Ingresos parkings", "value": "$12.4M", "sub": "gestionado en reservas", "color": "blue" },
+    { "label": "Penalizaciones pendientes", "value": "2", "sub": "$3.200 total", "color": "amber" },
+    { "label": "Incidencias abiertas", "value": "2", "sub": "1 alta prioridad", "color": "red" },
+    { "label": "Liquidaciones pendientes", "value": "2", "sub": "$145.500 total", "color": "purple" }
+  ],
+  "reservasDiarias": [
+    { "date": "08 Ago", "reservas": 312, "completadas": 278 },
+    { "date": "09 Ago", "reservas": 298, "completadas": 261 },
+    { "date": "10 Ago", "reservas": 334, "completadas": 301 },
+    { "date": "11 Ago", "reservas": 289, "completadas": 254 },
+    { "date": "12 Ago", "reservas": 321, "completadas": 290 },
+    { "date": "13 Ago", "reservas": 345, "completadas": 308 },
+    { "date": "14 Ago", "reservas": 187, "completadas": 142 }
+  ],
+  "comisionesMensuales": [
+    { "mes": "Mar", "comisiones": 2840000 },
+    { "mes": "Abr", "comisiones": 3120000 },
+    { "mes": "May", "comisiones": 3540000 },
+    { "mes": "Jun", "comisiones": 3890000 },
+    { "mes": "Jul", "comisiones": 4230000 },
+    { "mes": "Ago", "comisiones": 1980000 }
+  ],
+  "usuariosNuevos": [
+    { "mes": "Mar", "nuevos": 284, "activos": 1240 },
+    { "mes": "Abr", "nuevos": 312, "activos": 1480 },
+    { "mes": "May", "nuevos": 389, "activos": 1720 },
+    { "mes": "Jun", "nuevos": 421, "activos": 2010 },
+    { "mes": "Jul", "nuevos": 398, "activos": 2280 },
+    { "mes": "Ago", "nuevos": 201, "activos": 2390 }
+  ],
+  "usuariosActivos": 2390,
+  "retentionMoM": "+4.8%",
+  "alerts": [
+    { "type": "error", "icon": "shield", "text": "Parking Mar del Plata tiene 8 reservas no honradas este mes", "time": "hace 2h" },
+    { "type": "warning", "icon": "alert-triangle", "text": "No-show rate anormalmente alto en Parking Palermo (18%)", "time": "hace 4h" },
+    { "type": "info", "icon": "clock", "text": "Liquidación LIQ-0089 vence en 3 días — Parking Centro", "time": "hace 6h" },
+    { "type": "warning", "icon": "zap", "text": "Usuario USR-0678 con comportamiento irregular detectado", "time": "hace 8h" }
+  ]
+}

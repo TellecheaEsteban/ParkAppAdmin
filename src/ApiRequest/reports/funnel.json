@@ -1,0 +1,8 @@
+[
+  { "stage": "Búsqueda", "count": 8420 },
+  { "stage": "Detalle Parking", "count": 5311 },
+  { "stage": "Inicio Reserva", "count": 2840 },
+  { "stage": "Confirmada", "count": 2290 },
+  { "stage": "Check-in", "count": 2051 },
+  { "stage": "Completada", "count": 1980 }
+]

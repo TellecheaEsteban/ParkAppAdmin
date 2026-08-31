@@ -1,0 +1,8 @@
+[
+  { "id": "Z001", "name": "La Plata", "province": "Buenos Aires", "status": "ACTIVE" },
+  { "id": "Z002", "name": "Mar del Plata", "province": "Buenos Aires", "status": "ACTIVE" },
+  { "id": "Z003", "name": "Bahía Blanca", "province": "Buenos Aires", "status": "COMING_SOON" },
+  { "id": "Z004", "name": "San Isidro", "province": "Buenos Aires", "status": "ACTIVE" },
+  { "id": "Z005", "name": "Rosario", "province": "Santa Fe", "status": "COMING_SOON" },
+  { "id": "Z006", "name": "Córdoba Capital", "province": "Córdoba", "status": "DISABLED" }
+]

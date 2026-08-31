@@ -1,0 +1,15 @@
+{
+  "metrics": [
+    { "label": "Usuarios que volvieron a reservar", "value": "68%", "sub": "Dentro de 30 días" },
+    { "label": "Promedio reservas / usuario activo", "value": "4.2", "sub": "Agosto 2026" },
+    { "label": "Usuarios activos este mes", "value": "2.390", "sub": "+4.8% vs julio" }
+  ],
+  "usuariosActivos": [
+    { "mes": "Mar", "activos": 1240 },
+    { "mes": "Abr", "activos": 1480 },
+    { "mes": "May", "activos": 1720 },
+    { "mes": "Jun", "activos": 2010 },
+    { "mes": "Jul", "activos": 2280 },
+    { "mes": "Ago", "activos": 2390 }
+  ]
+}

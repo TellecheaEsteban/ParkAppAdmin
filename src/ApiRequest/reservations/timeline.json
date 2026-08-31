@@ -1,0 +1,44 @@
+{
+  "#82731": [
+    { "time": "13:42", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "14:07", "event": "Check-in realizado", "origin": "Parking Admin" },
+    { "time": "16:20", "event": "Extensión solicitada (+2h)", "origin": "Driver App" },
+    { "time": "16:21", "event": "Extensión aprobada", "origin": "Parking Admin" },
+    { "time": "18:02", "event": "Check-out realizado", "origin": "Parking Admin" },
+    { "time": "18:03", "event": "Reserva completada", "origin": "Sistema" }
+  ],
+  "#82732": [
+    { "time": "09:41", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "09:56", "event": "Ventana de cancelación libre vencida", "origin": "Sistema" },
+    { "time": "10:30", "event": "Ventana de llegada vencida — NO_SHOW", "origin": "Sistema" },
+    { "time": "10:30", "event": "Penalización generada para el usuario", "origin": "Sistema" }
+  ],
+  "#82733": [
+    { "time": "15:10", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "15:28", "event": "Check-in realizado", "origin": "Parking Admin" }
+  ],
+  "#82734": [
+    { "time": "07:38", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "08:03", "event": "Check-in realizado", "origin": "Parking Admin" },
+    { "time": "17:55", "event": "Check-out realizado", "origin": "Parking Admin" },
+    { "time": "17:56", "event": "Reserva completada", "origin": "Sistema" }
+  ],
+  "#82735": [
+    { "time": "12:31", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "13:14", "event": "Usuario llega al parking", "origin": "Driver App" },
+    { "time": "13:15", "event": "Parking reporta falta de capacidad — NOT_HONORED", "origin": "Parking Admin" },
+    { "time": "13:15", "event": "Incidencia INC-1084 creada automáticamente", "origin": "Sistema" },
+    { "time": "13:15", "event": "Penalización generada para el parking", "origin": "Sistema" }
+  ],
+  "#82736": [
+    { "time": "08:44", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "09:12", "event": "Check-in realizado", "origin": "Parking Admin" },
+    { "time": "12:58", "event": "Check-out realizado", "origin": "Parking Admin" },
+    { "time": "12:59", "event": "Reserva completada", "origin": "Sistema" }
+  ],
+  "#82737": [
+    { "time": "19:20", "event": "Reserva creada", "origin": "Driver App" },
+    { "time": "19:52", "event": "Cancelada por el usuario (fuera de ventana libre)", "origin": "Driver App" },
+    { "time": "19:52", "event": "Penalización por cancelación tardía generada", "origin": "Sistema" }
+  ]
+}

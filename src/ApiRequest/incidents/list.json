@@ -1,0 +1,7 @@
+[
+  { "id": "INC-1084", "type": "RESERVATION_NOT_HONORED", "priority": "HIGH", "reservation": "#82735", "user": "Matías Fernández", "parking": "Parking Centro", "status": "OPEN", "assignee": null, "createdAt": "2026-08-14 13:15" },
+  { "id": "INC-1083", "type": "NO_SHOW_DISPUTED", "priority": "MEDIUM", "reservation": "#82732", "user": "Valentina Rossi", "parking": "Parking Palermo", "status": "IN_PROGRESS", "assignee": "Lucía Gómez", "createdAt": "2026-08-14 10:30" },
+  { "id": "INC-1082", "type": "PRICE_DISPUTE", "priority": "LOW", "reservation": "#82729", "user": "Camila Torres", "parking": "Parking Microcentro", "status": "WAITING_USER", "assignee": "Carlos Ruiz", "createdAt": "2026-08-13 16:00" },
+  { "id": "INC-1081", "type": "QR_PROBLEM", "priority": "HIGH", "reservation": "#82720", "user": "Ana Lucía Méndez", "parking": "Parking Belgrano R", "status": "RESOLVED", "assignee": "Lucía Gómez", "createdAt": "2026-08-12 11:00" },
+  { "id": "INC-1080", "type": "CHECKIN_ERROR", "priority": "MEDIUM", "reservation": "#82715", "user": "Facundo Díaz", "parking": "Parking Centro", "status": "CLOSED", "assignee": "Carlos Ruiz", "createdAt": "2026-08-11 09:45" }
+]

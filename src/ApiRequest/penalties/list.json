@@ -1,0 +1,7 @@
+[
+  { "id": "PEN-0441", "type": "PARKING_RESERVATION_NOT_HONORED", "responsible": "Parking Centro", "beneficiary": "Matías Fernández", "reservation": "#82735", "amount": 2400, "status": "PENDING", "createdAt": "2026-08-14" },
+  { "id": "PEN-0440", "type": "USER_NO_SHOW", "responsible": "Valentina Rossi", "beneficiary": "Parking Palermo", "reservation": "#82732", "amount": 800, "status": "DISPUTED", "createdAt": "2026-08-14" },
+  { "id": "PEN-0439", "type": "USER_LATE_CANCELLATION", "responsible": "Sebastián Cruz", "beneficiary": "Parking Palermo", "reservation": "#82737", "amount": 500, "status": "PAID", "createdAt": "2026-08-13" },
+  { "id": "PEN-0438", "type": "USER_NO_SHOW", "responsible": "Matías Fernández", "beneficiary": "Parking Centro", "reservation": "#82701", "amount": 800, "status": "WAIVED", "createdAt": "2026-08-10" },
+  { "id": "PEN-0437", "type": "MANUAL_ADJUSTMENT", "responsible": "Parking Mar del Plata", "beneficiary": "Platform", "reservation": null, "amount": 5000, "status": "PAID", "createdAt": "2026-08-08" }
+]
