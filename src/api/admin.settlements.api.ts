@@ -13,7 +13,7 @@ export interface AdminSettlement {
 }
 
 export const settlementsApi = {
-  list: (params?: { search?: string; status?: string }) =>
+  list: (params?: { search?: string; status?: string; parkingId?: string }) =>
     apiClient.get<AdminSettlement[]>('/admin/settlements', params),
 
   getById: (id: string) =>

@@ -1,5 +1,4 @@
 [
-  { "id": 1, "timestamp": "2026-08-14 11:32", "user": "María Admin", "action": "COMMISSION_CHANGE", "entity": "Parking", "entityId": "PKG-001", "prev": "$500", "next": "$400", "reason": "Acuerdo comercial", "ip": "192.168.1.45" },
   { "id": 2, "timestamp": "2026-08-14 10:15", "user": "Carlos Ruiz", "action": "INCIDENT_RESOLVED", "entity": "Incident", "entityId": "INC-1081", "prev": "IN_PROGRESS", "next": "RESOLVED", "reason": "Usuario confirmó resolución", "ip": "192.168.1.22" },
   { "id": 3, "timestamp": "2026-08-14 09:48", "user": "María Admin", "action": "PARKING_SUSPENDED", "entity": "Parking", "entityId": "PKG-004", "prev": "ACTIVE", "next": "SUSPENDED", "reason": "Incumplimiento reiterado", "ip": "192.168.1.45" },
   { "id": 4, "timestamp": "2026-08-13 17:30", "user": "Lucas Finance", "action": "SETTLEMENT_PAID", "entity": "Settlement", "entityId": "LIQ-0087", "prev": "PENDING", "next": "PAID", "reason": "Pago procesado", "ip": "192.168.2.10" },

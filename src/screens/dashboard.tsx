@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import { Feather } from '@expo/vector-icons'
-import { Screen, SectionHeader, Tabs, StatCard, Card, Badge, MiniBarChart, LoadingBlock, ErrorBlock } from '../components'
+import { Screen, SectionHeader, Tabs, StatCard, Card, Badge, LoadingBlock, ErrorBlock } from '../components'
 import { colors, alpha } from '../theme'
 import { dashboardApi, ExecutiveDashboard, OperationalDashboard } from '../api/admin.dashboard.api'
 import { useAsync } from '../hooks/useAsync'
+import { useParkingFilter } from '../hooks/useParkingFilter'
 
 type StatColor = 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'teal'
-const alertColor: Record<string, string> = { error: colors.red, warning: colors.amber, info: colors.blue }
 const stateColor: Record<string, string> = { emerald: colors.emerald, amber: colors.amber, red: colors.red, orange: colors.orange }
 
 function ExecutiveDashboardView({ d }: { d: ExecutiveDashboard }) {
@@ -18,51 +18,6 @@ function ExecutiveDashboardView({ d }: { d: ExecutiveDashboard }) {
           <StatCard key={k.label} label={k.label} value={k.value} sub={k.sub} trend={k.trend} color={k.color as StatColor} />
         ))}
       </View>
-
-      <Card style={{ padding: 16 }}>
-        <Text style={ds.cardTitle}>Reservas diarias — últimos 7 días</Text>
-        <MiniBarChart data={d.reservasDiarias.map(r => ({ label: r.date.split(' ')[0], value: r.reservas }))} color={colors.primary} />
-      </Card>
-
-      <Card style={{ padding: 16 }}>
-        <Text style={ds.cardTitle}>Comisiones mensuales</Text>
-        <MiniBarChart
-          data={d.comisionesMensuales.map(c => ({ label: c.mes, value: c.comisiones }))}
-          color={colors.primary}
-          formatValue={v => `$${(v / 1000000).toFixed(1)}M`}
-        />
-      </Card>
-
-      <Card style={{ padding: 16 }}>
-        <Text style={ds.cardTitle}>Usuarios nuevos</Text>
-        <MiniBarChart data={d.usuariosNuevos.map(u => ({ label: u.mes, value: u.nuevos }))} color={colors.accent} />
-        <View style={ds.miniStatRow}>
-          <Text style={ds.miniStatLabel}>Usuarios activos</Text>
-          <Text style={[ds.miniStatValue, { color: colors.emerald }]}>{d.usuariosActivos.toLocaleString('es-AR')}</Text>
-        </View>
-        <View style={ds.miniStatRow}>
-          <Text style={ds.miniStatLabel}>Retention M/M</Text>
-          <Text style={[ds.miniStatValue, { color: colors.blue }]}>{d.retentionMoM}</Text>
-        </View>
-      </Card>
-
-      <Card style={{ padding: 16 }}>
-        <View style={ds.cardTitleRow}>
-          <Feather name="activity" size={14} color={colors.amber} />
-          <Text style={ds.cardTitle}>Alertas recientes</Text>
-        </View>
-        <View style={{ gap: 8 }}>
-          {d.alerts.map((a, i) => (
-            <View key={i} style={[ds.alertRow, { backgroundColor: alpha(alertColor[a.type], 6), borderColor: alpha(alertColor[a.type], 20) }]}>
-              <Feather name={a.icon as keyof typeof Feather.glyphMap} size={14} color={alertColor[a.type]} style={{ marginTop: 2 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={ds.alertText}>{a.text}</Text>
-                <Text style={ds.alertTime}>{a.time}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      </Card>
     </View>
   )
 }
@@ -143,15 +98,17 @@ function OperationalDashboardView({ d }: { d: OperationalDashboard }) {
 
 export function DashboardScreen() {
   const [tab, setTab] = useState('Ejecutivo')
+  const { parkingId, node: parkingFilter } = useParkingFilter()
 
-  const execState = useAsync(() => dashboardApi.executive(), [])
-  const opState = useAsync(() => dashboardApi.operational(), [])
+  const execState = useAsync(() => dashboardApi.executive(parkingId), [parkingId])
+  const opState = useAsync(() => dashboardApi.operational(parkingId), [parkingId])
 
   const state = tab === 'Ejecutivo' ? execState : opState
 
   return (
     <Screen>
-      <SectionHeader title="Dashboard" subtitle="Vista global de la plataforma" />
+      <SectionHeader title="Dashboard" subtitle="Tus estacionamientos" />
+      {parkingFilter && <View style={{ marginBottom: 12 }}>{parkingFilter}</View>}
       <Tabs tabs={['Ejecutivo', 'Operacional']} active={tab} onChange={setTab} />
       {state.status === 'loading' && <LoadingBlock />}
       {state.status === 'error' && <ErrorBlock message={state.error} onRetry={state.reload} />}

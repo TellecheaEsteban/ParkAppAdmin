@@ -21,29 +21,31 @@ from them.
 
 ```mermaid
 erDiagram
-    ADMIN_USERS ||--o{ COMMISSION_CHANGES : "changed_by"
     ADMIN_USERS ||--o{ INCIDENT_NOTES : "authored_by"
     ADMIN_USERS ||--o{ INCIDENTS : "assigned_to"
     ADMIN_USERS ||--o{ AUDIT_LOG : "performed_by"
     ADMIN_USERS ||--o{ FINANCIAL_ADJUSTMENTS : "created_by"
     ADMIN_USERS ||--o{ SETTLEMENTS : "marked_paid_by"
+    ADMIN_USERS ||--o{ PARKINGS : "owns"
 
     ZONES ||--o{ PARKINGS : "located_in"
 
     PARKINGS ||--o{ PARKING_SERVICES : "offers"
     SERVICES ||--o{ PARKING_SERVICES : "offered_by"
-    PARKINGS ||--o{ COMMISSION_CHANGES : "has"
     PARKINGS ||--o{ RESERVATIONS : "hosts"
     PARKINGS ||--o{ INCIDENTS : "involved_in"
     PARKINGS ||--o{ SETTLEMENTS : "settled_for"
     PARKINGS ||--o{ FINANCIAL_ADJUSTMENTS : "adjusted_for"
     PARKINGS ||--o{ PENALTIES : "responsible_or_beneficiary"
 
-    USERS ||--o{ VEHICLES : "owns"
+    PARKINGS ||--o{ EMPLOYEE_PARKINGS : "staffed_by"
+    EMPLOYEES ||--o{ EMPLOYEE_PARKINGS : "works_at"
+
+    DRIVERS ||--o{ VEHICLES : "owns"
     VEHICLE_TYPES ||--o{ VEHICLES : "classified_as"
-    USERS ||--o{ RESERVATIONS : "books"
-    USERS ||--o{ INCIDENTS : "involved_in"
-    USERS ||--o{ PENALTIES : "responsible_or_beneficiary"
+    DRIVERS ||--o{ RESERVATIONS : "books"
+    DRIVERS ||--o{ INCIDENTS : "involved_in"
+    DRIVERS ||--o{ PENALTIES : "responsible_or_beneficiary"
 
     VEHICLES ||--o{ RESERVATIONS : "used_in"
 
@@ -59,7 +61,6 @@ erDiagram
         uuid id PK
         text name
         text email UK
-        enum role "SUPER_ADMIN | OPERATIONS | SUPPORT | FINANCE | ANALYST"
         enum status "ACTIVE | SUSPENDED"
         timestamptz created_at
     }
@@ -77,11 +78,12 @@ erDiagram
         text address
         text city
         text zone_id FK
+        uuid owner_admin_id FK "nullable, the admin who created this parking"
+        jsonb location "GeoJSON Point [lng,lat]"
         enum admin_status "DRAFT | PENDING_APPROVAL | ACTIVE | SUSPENDED | INACTIVE | REJECTED"
         enum operational_status "OPEN | CLOSED | TEMPORARILY_CLOSED | FULL"
         int capacity
         int marketplace_capacity
-        numeric commission_amount
         numeric rating "nullable"
         int score "nullable, 0-100"
         int arrival_window_minutes "nullable override"
@@ -106,7 +108,24 @@ erDiagram
         boolean enabled
     }
 
-    USERS {
+    EMPLOYEES {
+        text id PK "EMP-PKG-001-1"
+        text first_name
+        text last_name
+        text email UK
+        text phone "nullable"
+        text password_hash "scrypt"
+        enum role "MANAGER | ATTENDANT"
+        enum status "ACTIVE | SUSPENDED | BLOCKED | DELETED"
+        timestamptz created_at
+    }
+
+    EMPLOYEE_PARKINGS {
+        text employee_id PK,FK
+        text parking_id PK,FK
+    }
+
+    DRIVERS {
         text id PK "USR-0091"
         text name
         text email UK
@@ -117,7 +136,7 @@ erDiagram
 
     VEHICLES {
         uuid id PK
-        text user_id FK
+        text driver_id FK
         text plate UK
         int vehicle_type_id FK
         text brand
@@ -128,7 +147,7 @@ erDiagram
         bigserial id PK
         text display_code UK "#82731"
         text parking_id FK
-        text user_id FK
+        text driver_id FK
         uuid vehicle_id FK
         enum status "PENDING | CONFIRMED | CHECKED_IN | CHECKED_OUT | COMPLETED | CANCELLED | NO_SHOW | NOT_HONORED"
         timestamptz entrada_prevista
@@ -138,7 +157,6 @@ erDiagram
         int arrival_window_minutes "snapshot at booking"
         numeric price_estimated
         numeric price_final "nullable"
-        numeric commission_amount
         enum billing_policy "RESERVED_TIME | ACTUAL_TIME | MINIMUM_RESERVED_TIME | CUSTOM_RULE"
         timestamptz created_at
     }
@@ -157,7 +175,7 @@ erDiagram
         enum type "RESERVATION_NOT_HONORED | NO_SHOW_DISPUTED | PRICE_DISPUTE | QR_PROBLEM | CHECKIN_ERROR | ..."
         enum priority "LOW | MEDIUM | HIGH"
         bigint reservation_id FK "nullable"
-        text user_id FK "nullable"
+        text driver_id FK "nullable"
         text parking_id FK "nullable"
         enum status "OPEN | IN_PROGRESS | WAITING_USER | WAITING_PARKING | RESOLVED | CLOSED"
         uuid assignee_admin_id FK "nullable"
@@ -175,24 +193,14 @@ erDiagram
     PENALTIES {
         text id PK "PEN-0441"
         enum type "USER_NO_SHOW | USER_LATE_CANCELLATION | PARKING_RESERVATION_NOT_HONORED | MANUAL_ADJUSTMENT"
-        text responsible_user_id FK "nullable, xor with parking"
-        text responsible_parking_id FK "nullable, xor with user"
-        text beneficiary_user_id FK "nullable, xor with parking"
-        text beneficiary_parking_id FK "nullable, xor with user"
+        text responsible_driver_id FK "nullable, xor with parking"
+        text responsible_parking_id FK "nullable, xor with driver"
+        text beneficiary_driver_id FK "nullable, xor with parking"
+        text beneficiary_parking_id FK "nullable, xor with driver"
         bigint reservation_id FK "nullable"
         numeric amount
         enum status "PENDING | PAID | WAIVED | DISPUTED | CANCELLED"
         text waived_reason "nullable"
-        timestamptz created_at
-    }
-
-    COMMISSION_CHANGES {
-        bigserial id PK
-        text parking_id FK
-        numeric prev_amount
-        numeric next_amount
-        uuid changed_by_admin_id FK
-        text reason
         timestamptz created_at
     }
 
@@ -238,22 +246,6 @@ erDiagram
         timestamptz created_at
     }
 
-    FEATURE_FLAGS {
-        text key PK "enable_reviews"
-        text label
-        text description
-        boolean enabled
-        timestamptz updated_at
-    }
-
-    PLATFORM_SETTINGS {
-        boolean singleton PK "always true"
-        int arrival_window_minutes
-        int cancellation_window_minutes
-        numeric default_commission_amount
-        timestamptz updated_at
-    }
-
     REASON_CATALOG {
         serial id PK
         enum category "CANCELLATION | SUSPENSION | PENALTY_WAIVER | ADJUSTMENT | INCIDENT"
@@ -272,14 +264,6 @@ Spec §9.3: a parking can be administratively `ACTIVE` but operationally
 to represent "approved and live on the platform, but the owner closed early
 today" — a state the Operations dashboard specifically needs to show.
 
-### Why `commission_changes` is a separate table, not just an `UPDATE`
-Spec §34: *"Nunca sobrescribir silenciosamente"* (never silently overwrite).
-`parkings.commission_amount` holds the current value; every change appends a
-row here instead of just updating in place, so the history the
-`ParkingDetailScreen` "Finanzas" tab shows is real, not reconstructed. Same
-reasoning applies to `incident_notes` (append-only) and `audit_log`
-(immutable, §49).
-
 ### Why `penalties` and `incidents` reference *both* a user and a parking column (nullable)
 Spec §28/§11.3: `responsible` and `beneficiary` are each either `USER` or
 `PARKING`, never both, never neither. Modeling this as two nullable FK
@@ -289,10 +273,10 @@ constraint enforces "exactly one of the two is set":
 
 ```sql
 ALTER TABLE penalties ADD CONSTRAINT responsible_xor CHECK (
-  (responsible_user_id IS NOT NULL) <> (responsible_parking_id IS NOT NULL)
+  (responsible_driver_id IS NOT NULL) <> (responsible_parking_id IS NOT NULL)
 );
 ALTER TABLE penalties ADD CONSTRAINT beneficiary_xor CHECK (
-  (beneficiary_user_id IS NOT NULL) <> (beneficiary_parking_id IS NOT NULL)
+  (beneficiary_driver_id IS NOT NULL) <> (beneficiary_parking_id IS NOT NULL)
 );
 ```
 
@@ -337,7 +321,6 @@ Admin's dashboards read aggregates over these, but don't own the write path.
 | Table | Current fixture |
 |---|---|
 | `parkings` (+ `parking_services`) | `ApiRequest/parkings/list.json` |
-| `commission_changes` | `ApiRequest/parkings/commission-history.json` |
 | `users` (+ `vehicles`) | `ApiRequest/users/list.json` |
 | `reservations` | `ApiRequest/reservations/list.json` |
 | `reservation_events` | `ApiRequest/reservations/timeline.json` |
@@ -346,18 +329,15 @@ Admin's dashboards read aggregates over these, but don't own the write path.
 | `penalties` | `ApiRequest/penalties/list.json` |
 | — (rule descriptions are app-side copy, not DB rows) | `ApiRequest/penalties/rules.json` |
 | `settlements` | `ApiRequest/settlements/list.json` |
-| — (default commission + derived aggregates) | `ApiRequest/commissions/summary.json` |
 | `audit_log` | `ApiRequest/audit/log.json` |
-| `feature_flags` | `ApiRequest/configuration/feature-flags.json` |
 | `zones` | `ApiRequest/configuration/zones.json` |
 | `services` | `ApiRequest/configuration/services.json` |
 | `vehicle_types` | `ApiRequest/configuration/vehicle-types.json` |
-| `platform_settings` | `ApiRequest/configuration/general.json` |
-| — (KPI/chart aggregates, no dedicated table — computed via `SELECT`) | `ApiRequest/dashboard/*.json`, `ApiRequest/reports/*.json`, `ApiRequest/audit/summary.json` |
 
 Dashboard and report numbers aren't stored anywhere — they're aggregate
-queries over the tables above (e.g. "reservations this month" is
-`COUNT(*) FROM reservations WHERE created_at >= date_trunc('month', now())`).
-The JSON fixtures for those hardcode the *result* of such a query for now.
+queries over the tables above, always scoped to the caller's own parkings
+(e.g. "reservations this month" is
+`COUNT(*) FROM reservations WHERE parking_id IN (<caller's own parkings>) AND
+created_at >= date_trunc('month', now())`). No curated/platform-wide snapshot.
 
 See `schema.sql` in this same folder for the runnable Postgres DDL.

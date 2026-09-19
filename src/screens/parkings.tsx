@@ -1,5 +1,14 @@
-import { useState } from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Alert,
+  Modal,
+  Pressable,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import {
   Screen,
@@ -20,7 +29,11 @@ import {
   ErrorBlock,
 } from "../components";
 import { parkingsApi, AdminParking } from "../api/admin.parkings.api";
+import { ParkingLocationPicker, ParkingLocationPreview } from "../maps/ParkingLocationPicker";
+import { toGeoPoint, fromGeoPoint, sameCoords } from "../maps/geo";
+import type { Coords } from "../location/useUserLocation";
 import { useAsync } from "../hooks/useAsync";
+import { useAuth } from "../auth/context";
 import { useNav } from "../nav";
 import { colors, alpha } from "../theme";
 
@@ -33,12 +46,14 @@ const statusOptions = [
 
 const suspendReasons = [
   { value: "", label: "Seleccionar motivo" },
-  { value: "Incumplimiento", label: "Incumplimiento" },
-  { value: "Información incorrecta", label: "Información incorrecta" },
-  { value: "Fraude", label: "Fraude" },
-  { value: "Problemas operativos", label: "Problemas operativos" },
-  { value: "Solicitud del parking", label: "Solicitud del parking" },
-  { value: "Otro", label: "Otro" },
+  { value: "Obras/Remodelaciones", label: "Obras/Remodelaciones" },
+  {
+    value: "Problema con las instalaciones",
+    label: "Problema con las instalaciones",
+  },
+  { value: "Clausura", label: "Clausura" },
+  { value: "Vacaciones", label: "Vacaciones" },
+  { value: "Otros", label: "Otros" },
 ];
 
 export function ParkingsScreen() {
@@ -47,10 +62,23 @@ export function ParkingsScreen() {
   const [statusFilter, setStatusFilter] = useState("");
   const [showNew, setShowNew] = useState(false);
 
+  // The backend already scopes the list to the caller's own parkings.
   const state = useAsync(() => parkingsApi.list(), []);
 
-  if (state.status === "loading") return <Screen><SectionHeader title="Estacionamientos" /><LoadingBlock /></Screen>;
-  if (state.status === "error") return <Screen><SectionHeader title="Estacionamientos" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>;
+  if (state.status === "loading")
+    return (
+      <Screen>
+        <SectionHeader title="Estacionamientos" />
+        <LoadingBlock />
+      </Screen>
+    );
+  if (state.status === "error")
+    return (
+      <Screen>
+        <SectionHeader title="Estacionamientos" />
+        <ErrorBlock message={state.error} onRetry={state.reload} />
+      </Screen>
+    );
 
   const parkings: AdminParking[] = state.data;
   const filtered = parkings.filter(
@@ -82,31 +110,84 @@ export function ParkingsScreen() {
         }
       />
       <View style={p_.statGrid}>
-        <View style={[p_.statBox, { backgroundColor: alpha(colors.emerald, 6), borderColor: alpha(colors.emerald, 20) }]}>
-          <Text style={[p_.statCount, { color: colors.emerald }]}>{counts.active}</Text>
+        <View
+          style={[
+            p_.statBox,
+            {
+              backgroundColor: alpha(colors.emerald, 6),
+              borderColor: alpha(colors.emerald, 20),
+            },
+          ]}
+        >
+          <Text style={[p_.statCount, { color: colors.emerald }]}>
+            {counts.active}
+          </Text>
           <Text style={p_.statLabel}>Activos</Text>
         </View>
-        <View style={[p_.statBox, { backgroundColor: alpha(colors.amber, 6), borderColor: alpha(colors.amber, 20) }]}>
-          <Text style={[p_.statCount, { color: colors.amber }]}>{counts.pending}</Text>
+        <View
+          style={[
+            p_.statBox,
+            {
+              backgroundColor: alpha(colors.amber, 6),
+              borderColor: alpha(colors.amber, 20),
+            },
+          ]}
+        >
+          <Text style={[p_.statCount, { color: colors.amber }]}>
+            {counts.pending}
+          </Text>
           <Text style={p_.statLabel}>Pend. aprobación</Text>
         </View>
-        <View style={[p_.statBox, { backgroundColor: alpha(colors.red, 6), borderColor: alpha(colors.red, 20) }]}>
-          <Text style={[p_.statCount, { color: colors.red }]}>{counts.suspended}</Text>
+        <View
+          style={[
+            p_.statBox,
+            {
+              backgroundColor: alpha(colors.red, 6),
+              borderColor: alpha(colors.red, 20),
+            },
+          ]}
+        >
+          <Text style={[p_.statCount, { color: colors.red }]}>
+            {counts.suspended}
+          </Text>
           <Text style={p_.statLabel}>Suspendidos</Text>
         </View>
-        <View style={[p_.statBox, { backgroundColor: alpha(colors.blue, 6), borderColor: alpha(colors.blue, 20) }]}>
-          <Text style={[p_.statCount, { color: colors.blue }]}>{parkings.length}</Text>
+        <View
+          style={[
+            p_.statBox,
+            {
+              backgroundColor: alpha(colors.blue, 6),
+              borderColor: alpha(colors.blue, 20),
+            },
+          ]}
+        >
+          <Text style={[p_.statCount, { color: colors.blue }]}>
+            {parkings.length}
+          </Text>
           <Text style={p_.statLabel}>Total</Text>
         </View>
       </View>
 
       <Card>
         <View style={p_.filters}>
-          <Input placeholder="Buscar por nombre o ciudad..." value={search} onChangeText={setSearch} style={{ flex: 1 }} />
-          <Select value={statusFilter} onChange={setStatusFilter} options={statusOptions} />
+          <Input
+            placeholder="Buscar por nombre o ciudad..."
+            value={search}
+            onChangeText={setSearch}
+            style={{ flex: 1 }}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+          />
         </View>
         {filtered.length === 0 ? (
-          <EmptyState icon="search" title="Sin resultados" message="No hay estacionamientos para estos filtros." />
+          <EmptyState
+            icon="search"
+            title="Sin resultados"
+            message="No hay estacionamientos para estos filtros."
+          />
         ) : (
           filtered.map((pk) => (
             <ListRow
@@ -118,10 +199,34 @@ export function ParkingsScreen() {
                   <Badge status={pk.status} />
                 </View>
               }
-              subtitle={`${pk.city} · ${pk.reservasMonth} reservas/mes · comisión $${pk.commission}`}
+              subtitle={
+                <View style={{ gap: 2 }}>
+                  <Text style={p_.rowSubtitleLine} numberOfLines={1}>
+                    {pk.city} · {pk.reservasMonth} reservas/mes
+                  </Text>
+                  <Text style={p_.rowSubtitleLine} numberOfLines={1}>
+                    <Text style={p_.rowOccupancy}>
+                      {pk.marketplaceReserved} de {pk.marketplaceCapacity}
+                    </Text>{" "}
+                    reservados (marketplace)
+                  </Text>
+                </View>
+              }
               trailing={
                 pk.score != null ? (
-                  <Text style={[p_.scoreText, { color: pk.score >= 80 ? colors.emerald : pk.score >= 60 ? colors.amber : colors.red }]}>
+                  <Text
+                    style={[
+                      p_.scoreText,
+                      {
+                        color:
+                          pk.score >= 80
+                            ? colors.emerald
+                            : pk.score >= 60
+                              ? colors.amber
+                              : colors.red,
+                      },
+                    ]}
+                  >
                     {pk.score}
                   </Text>
                 ) : undefined
@@ -135,7 +240,8 @@ export function ParkingsScreen() {
         <View style={p_.pendingBanner}>
           <Feather name="clock" size={14} color={colors.amber} />
           <Text style={p_.pendingText}>
-            {counts.pending} estacionamiento{counts.pending > 1 ? "s" : ""} pendiente{counts.pending > 1 ? "s" : ""} de aprobación
+            {counts.pending} estacionamiento{counts.pending > 1 ? "s" : ""}{" "}
+            pendiente{counts.pending > 1 ? "s" : ""} de aprobación
           </Text>
         </View>
       )}
@@ -143,83 +249,422 @@ export function ParkingsScreen() {
       <NewParkingModal
         visible={showNew}
         onClose={() => setShowNew(false)}
-        onCreated={() => { setShowNew(false); state.reload() }}
+        onCreated={() => {
+          setShowNew(false);
+          state.reload();
+        }}
       />
     </Screen>
   );
 }
 
-const emptyForm = { name: "", city: "", address: "", capacity: "", marketplaceCapacity: "", commission: "500" };
+const emptyForm = {
+  name: "",
+  city: "",
+  address: "",
+  capacity: "",
+  marketplaceCapacity: "",
+};
 
-function NewParkingModal({ visible, onClose, onCreated }: { visible: boolean; onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState(emptyForm);
-  const set = (key: keyof typeof emptyForm) => (value: string) => setForm((prev) => ({ ...prev, [key]: value }));
-  const valid = form.name.trim() !== "" && form.city.trim() !== "" && form.address.trim() !== "" && Number(form.capacity) > 0;
+// Field limits — keep values sane and avoid giant strings / numbers.
+const LIMITS = {
+  name: { min: 2, max: 80 },
+  city: { min: 2, max: 60 },
+  address: { min: 5, max: 120 },
+  capacityDigits: 5, // <= 99999
+};
 
-  const submit = async () => {
-    if (!valid) return;
-    await parkingsApi.create({
-      name: form.name.trim(),
-      city: form.city.trim(),
-      address: form.address.trim(),
-      capacity: Number(form.capacity),
-      marketplaceCapacity: Number(form.marketplaceCapacity) || Number(form.capacity),
-      commission: Number(form.commission) || 500,
-    });
-    setForm(emptyForm);
-    onCreated();
-  };
+const onlyDigits = (v: string) => v.replace(/[^0-9]/g, "");
 
-  const close = () => { setForm(emptyForm); onClose(); };
+function validateForm(form: typeof emptyForm) {
+  const e: Partial<Record<keyof typeof emptyForm, string>> = {};
+  const name = form.name.trim();
+  const city = form.city.trim();
+  const address = form.address.trim();
+  const capacity = Number(form.capacity);
+  const marketplace =
+    form.marketplaceCapacity === ""
+      ? capacity
+      : Number(form.marketplaceCapacity);
+
+  if (name.length < LIMITS.name.min) e.name = "El nombre es obligatorio.";
+  else if (name.length > LIMITS.name.max)
+    e.name = `Máximo ${LIMITS.name.max} caracteres.`;
+
+  if (city.length < LIMITS.city.min) e.city = "La ciudad es obligatoria.";
+  else if (city.length > LIMITS.city.max)
+    e.city = `Máximo ${LIMITS.city.max} caracteres.`;
+
+  if (address.length < LIMITS.address.min)
+    e.address = "La dirección es obligatoria.";
+  else if (address.length > LIMITS.address.max)
+    e.address = `Máximo ${LIMITS.address.max} caracteres.`;
+
+  if (!Number.isInteger(capacity) || capacity <= 0)
+    e.capacity = "Ingresá un número mayor a 0.";
+
+  if (!Number.isInteger(marketplace) || marketplace < 0)
+    e.marketplaceCapacity = "Ingresá un número válido.";
+  else if (Number.isInteger(capacity) && marketplace > capacity)
+    e.marketplaceCapacity = "No puede superar la capacidad física.";
+
+  return e;
+}
+
+// Full-screen map picker. A MapLibre view can't be clipped reliably inside a
+// Modal + ScrollView on Android (its GL surface bleeds through), so the map
+// always lives in its own screen-filling Modal with no scroll container.
+function MapPickerModal({
+  visible,
+  initial,
+  onConfirm,
+  onClose,
+}: {
+  visible: boolean;
+  initial: Coords | null;
+  onConfirm: (c: Coords) => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [pending, setPending] = useState<Coords | null>(initial);
+
+  useEffect(() => {
+    if (visible) setPending(initial);
+  }, [visible]);
 
   return (
-    <ActionModal visible={visible} onClose={close}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <View style={[p_.modalIcon, { backgroundColor: alpha(colors.primary, 15) }]}>
-          <Feather name="plus" size={16} color={colors.primary} />
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View style={[mp_.root, { paddingTop: insets.top }]}>
+        <View style={mp_.header}>
+          <Pressable onPress={onClose} style={mp_.headerBtn} hitSlop={8}>
+            <Feather name="x" size={20} color={colors.foreground} />
+          </Pressable>
+          <Text style={mp_.headerTitle}>Ubicación del estacionamiento</Text>
         </View>
-        <View>
-          <Text style={p_.modalTitle}>Nuevo estacionamiento</Text>
-          <Text style={p_.metaText}>Se creará como pendiente de aprobación</Text>
+
+        <ParkingLocationPicker
+          value={pending}
+          onChange={setPending}
+          style={{ flex: 1 }}
+        />
+
+        <View style={[mp_.footer, { paddingBottom: insets.bottom + 12 }]}>
+          <Text style={mp_.coords}>
+            {pending ? "Ubicación marcada en el mapa" : "Tocá el mapa para marcar el punto"}
+          </Text>
+          <Btn
+            variant="primary"
+            disabled={!pending}
+            onPress={() => {
+              if (pending) onConfirm(pending);
+              onClose();
+            }}
+          >
+            Confirmar ubicación
+          </Btn>
         </View>
       </View>
+    </Modal>
+  );
+}
 
-      <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
-        <Text style={p_.fieldLabelBlock}>Nombre comercial *</Text>
-        <Input placeholder="Parking Centro" value={form.name} onChangeText={set("name")} />
-        <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Ciudad *</Text>
-        <Input placeholder="CABA" value={form.city} onChangeText={set("city")} />
-        <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Dirección *</Text>
-        <Input placeholder="Av. Corrientes 1234" value={form.address} onChangeText={set("address")} />
-        <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Capacidad física *</Text>
-        <Input placeholder="120" keyboardType="numeric" value={form.capacity} onChangeText={set("capacity")} />
-        <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Capacidad marketplace</Text>
-        <Input placeholder="Igual a la capacidad física" keyboardType="numeric" value={form.marketplaceCapacity} onChangeText={set("marketplaceCapacity")} />
-        <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Comisión por reserva</Text>
-        <Input placeholder="500" keyboardType="numeric" value={form.commission} onChangeText={set("commission")} />
-      </ScrollView>
+// Tappable row that opens the map picker. No coordinates — a non-technical user
+// can't read them; the map itself (here, or the preview in the detail screen) is
+// how they check the spot.
+function LocationField({
+  value,
+  error,
+  onPress,
+}: {
+  value: Coords | null;
+  error?: string;
+  onPress: () => void;
+}) {
+  return (
+    <>
+      <Pressable onPress={onPress} style={p_.mapPickBtn}>
+        <Feather name="map-pin" size={16} color={colors.primary} />
+        <Text style={p_.mapPickText}>
+          {value ? "Ubicación marcada  ·  Cambiar" : "Marcar en el mapa"}
+        </Text>
+        <Feather
+          name="chevron-right"
+          size={16}
+          color={colors.mutedForeground}
+          style={{ marginLeft: "auto" }}
+        />
+      </Pressable>
+      {error && <Text style={p_.fieldError}>{error}</Text>}
+    </>
+  );
+}
 
-      <View style={p_.modalActions}>
-        <Btn variant="secondary" onPress={close}>Cancelar</Btn>
-        <Btn variant="primary" disabled={!valid} onPress={submit}>Crear estacionamiento</Btn>
-      </View>
-    </ActionModal>
+function NewParkingModal({
+  visible,
+  onClose,
+  onCreated,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const { principal } = useAuth();
+  const [form, setForm] = useState(emptyForm);
+  const [coords, setCoords] = useState<Coords | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const set = (key: keyof typeof emptyForm) => (value: string) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+  const setNum =
+    (key: "capacity" | "marketplaceCapacity", digits: number) =>
+    (value: string) =>
+      setForm((prev) => ({
+        ...prev,
+        [key]: onlyDigits(value).slice(0, digits),
+      }));
+
+  const errors = validateForm(form);
+  const locationError = !coords ? "Marcá la ubicación en el mapa." : undefined;
+  const valid = Object.keys(errors).length === 0 && !locationError;
+  const err = (key: keyof typeof emptyForm) =>
+    showErrors ? errors[key] : undefined;
+
+  const submit = async () => {
+    if (!valid) {
+      setShowErrors(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await parkingsApi.create({
+        name: form.name.trim(),
+        city: form.city.trim(),
+        address: form.address.trim(),
+        capacity: Number(form.capacity),
+        marketplaceCapacity:
+          form.marketplaceCapacity === ""
+            ? Number(form.capacity)
+            : Number(form.marketplaceCapacity),
+        location: toGeoPoint(coords!),
+      });
+      setForm(emptyForm);
+      setCoords(null);
+      setShowErrors(false);
+      onCreated();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = () => {
+    setForm(emptyForm);
+    setCoords(null);
+    setShowErrors(false);
+    onClose();
+  };
+
+  return (
+    <>
+      <ActionModal visible={visible} onClose={close}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <View
+            style={[
+              p_.modalIcon,
+              { backgroundColor: alpha(colors.primary, 15) },
+            ]}
+          >
+            <Feather name="plus" size={16} color={colors.primary} />
+          </View>
+          <View>
+            <Text style={p_.modalTitle}>Nuevo estacionamiento</Text>
+            <Text style={p_.metaText}>
+              Se creará como pendiente de aprobación
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView
+          style={{ maxHeight: 380 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={[p_.metaText, { marginBottom: 4 }]}>
+            Se registrará a tu nombre ({principal.name}).
+          </Text>
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Nombre *</Text>
+          <Input
+            placeholder="Parking Centro"
+            value={form.name}
+            onChangeText={set("name")}
+            maxLength={LIMITS.name.max}
+          />
+          {err("name") && <Text style={p_.fieldError}>{err("name")}</Text>}
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>Ciudad *</Text>
+          <Input
+            placeholder="CABA"
+            value={form.city}
+            onChangeText={set("city")}
+            maxLength={LIMITS.city.max}
+          />
+          {err("city") && <Text style={p_.fieldError}>{err("city")}</Text>}
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
+            Dirección *
+          </Text>
+          <Input
+            placeholder="Av. Corrientes 1234"
+            value={form.address}
+            onChangeText={set("address")}
+            maxLength={LIMITS.address.max}
+          />
+          {err("address") && (
+            <Text style={p_.fieldError}>{err("address")}</Text>
+          )}
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
+            Capacidad física *
+          </Text>
+          <Input
+            placeholder="120"
+            keyboardType="numeric"
+            value={form.capacity}
+            onChangeText={setNum("capacity", LIMITS.capacityDigits)}
+            maxLength={LIMITS.capacityDigits}
+          />
+          {err("capacity") && (
+            <Text style={p_.fieldError}>{err("capacity")}</Text>
+          )}
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
+            Capacidad marketplace
+          </Text>
+          <Input
+            placeholder="Espacios que se podrán reservar desde la app"
+            keyboardType="numeric"
+            value={form.marketplaceCapacity}
+            onChangeText={setNum("marketplaceCapacity", LIMITS.capacityDigits)}
+            maxLength={LIMITS.capacityDigits}
+          />
+          {err("marketplaceCapacity") && (
+            <Text style={p_.fieldError}>{err("marketplaceCapacity")}</Text>
+          )}
+
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
+            Ubicación en el mapa *
+          </Text>
+          <LocationField
+            value={coords}
+            error={showErrors ? locationError : undefined}
+            onPress={() => setMapOpen(true)}
+          />
+        </ScrollView>
+
+        <View style={p_.modalActions}>
+          <Btn variant="secondary" onPress={close}>
+            Cancelar
+          </Btn>
+          <Btn variant="primary" disabled={busy} onPress={submit}>
+            Crear estacionamiento
+          </Btn>
+        </View>
+      </ActionModal>
+
+      <MapPickerModal
+        visible={mapOpen}
+        initial={coords}
+        onConfirm={setCoords}
+        onClose={() => setMapOpen(false)}
+      />
+    </>
   );
 }
 
 export function ParkingDetailScreen() {
-  const { params } = useNav();
+  const { params, back } = useNav();
   const [tab, setTab] = useState("Resumen");
   const [showSuspend, setShowSuspend] = useState(false);
   const [suspendReason, setSuspendReason] = useState("");
+  const [showDelete, setShowDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState<Coords | null>(null);
+  const [savingPin, setSavingPin] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
 
   const state = useAsync(() => parkingsApi.getById(params.id), [params.id]);
 
-  if (state.status === "loading") return <Screen><LoadingBlock /></Screen>;
-  if (state.status === "error") return <Screen><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>;
+  // Re-sync the local pin whenever the parking (re)loads — after a save, reload
+  // brings the persisted point back and "Guardar" disables again.
+  useEffect(() => {
+    if (state.status === "success") setPin(fromGeoPoint(state.data.location));
+  }, [state.status]);
+
+  if (state.status === "loading")
+    return (
+      <Screen>
+        <LoadingBlock />
+      </Screen>
+    );
+  if (state.status === "error")
+    return (
+      <Screen>
+        <ErrorBlock message={state.error} onRetry={state.reload} />
+      </Screen>
+    );
 
   const parking = state.data;
-  const commissionHistory = parking.commissionHistory ?? [];
+
+  const confirmSuspend = async () => {
+    setBusy(true);
+    try {
+      await parkingsApi.updateStatus(parking.id, "SUSPENDED", suspendReason);
+      setShowSuspend(false);
+      setSuspendReason("");
+      state.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    setBusy(true);
+    try {
+      // La eliminación real está deshabilitada por ahora: el backend solo
+      // registra la solicitud (PARKING_DELETE_REQUESTED). Para eliminar de
+      // verdad hay que reactivar el bloque comentado en parkings.service.ts.
+      await parkingsApi.remove(parking.id);
+      setShowDelete(false);
+      Alert.alert(
+        "Solicitud registrada",
+        "El estacionamiento será eliminado a la brevedad.",
+      );
+      // back();  // no navegamos: el estacionamiento sigue existiendo por ahora
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const savedPin = fromGeoPoint(parking.location);
+  const pinMoved = pin != null && !sameCoords(pin, savedPin);
+
+  const savePin = async () => {
+    if (!pin) return;
+    setSavingPin(true);
+    try {
+      await parkingsApi.updateLocation(parking.id, toGeoPoint(pin));
+      state.reload();
+    } finally {
+      setSavingPin(false);
+    }
+  };
 
   const scoreFactors = [
     ["Reservas honradas", parking.score! >= 80 ? 98 : 72],
@@ -238,29 +683,70 @@ export function ParkingDetailScreen() {
           </View>
           <View style={p_.metaRow}>
             <Feather name="map-pin" size={12} color={colors.mutedForeground} />
-            <Text style={p_.metaText}>{parking.address}, {parking.city}</Text>
+            <Text style={p_.metaText}>
+              {parking.address}, {parking.city}
+            </Text>
           </View>
           <MonoId value={parking.id} />
         </View>
       </View>
 
+      {parking.status === "PENDING_APPROVAL" && (
+        <View
+          style={[
+            p_.pendingBanner,
+            { marginTop: 0, marginBottom: 12, alignItems: "flex-start" },
+          ]}
+        >
+          <Feather
+            name="clock"
+            size={14}
+            color={colors.amber}
+            style={{ marginTop: 1 }}
+          />
+          <Text style={p_.pendingText}>
+            Pendiente de aprobación. La revisión se realiza de forma externa: en
+            1 a 3 días hábiles la solicitud será aprobada.
+          </Text>
+        </View>
+      )}
+
       <View style={p_.actionsRow}>
         {parking.status === "ACTIVE" && (
-          <Btn variant="danger" size="sm" onPress={() => setShowSuspend(true)}>Suspender</Btn>
+          <Btn variant="warning" size="sm" onPress={() => setShowSuspend(true)}>
+            Suspender
+          </Btn>
         )}
         {parking.status === "SUSPENDED" && (
-          <Btn variant="primary" size="sm">Reactivar</Btn>
+          <Btn
+            variant="primary"
+            size="sm"
+            disabled={busy}
+            onPress={() =>
+              parkingsApi.updateStatus(parking.id, "ACTIVE").then(state.reload)
+            }
+          >
+            Reactivar
+          </Btn>
         )}
-        {parking.status === "PENDING_APPROVAL" && (
-          <>
-            <Btn variant="primary" size="sm">Aprobar</Btn>
-            <Btn variant="secondary" size="sm">Solicitar info</Btn>
-            <Btn variant="danger" size="sm">Rechazar</Btn>
-          </>
-        )}
+        <Btn variant="danger" size="sm" onPress={() => setShowDelete(true)}>
+          Eliminar
+        </Btn>
       </View>
 
-      <Tabs tabs={["Resumen", "Reservas", "Finanzas", "Penalizaciones", "Configuración", "Actividad"]} active={tab} onChange={setTab} />
+      <Tabs
+        tabs={[
+          "Resumen",
+          "Ubicación",
+          "Reservas",
+          "Finanzas",
+          "Penalizaciones",
+          "Configuración",
+          "Actividad",
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
 
       {tab === "Resumen" && (
         <View style={{ gap: 12 }}>
@@ -268,13 +754,25 @@ export function ParkingDetailScreen() {
             <Text style={p_.sectionLabel}>Datos generales</Text>
             <View style={p_.fieldsWrap}>
               <DetailField label="Nombre comercial" value={parking.name} />
+              <DetailField
+                label="Propietario"
+                value={parking.ownerName ?? "Sin asignar"}
+              />
               <DetailField label="Ciudad" value={parking.city} />
               <DetailField label="Dirección" value={parking.address} />
               <DetailField label="Alta" value={parking.createdAt} />
-              <DetailField label="Capacidad física" value={`${parking.capacity} plazas`} />
-              <DetailField label="Cap. marketplace" value={`${parking.marketplaceCapacity} plazas`} />
-              <DetailField label="Comisión actual" value={`$${parking.commission} / reserva`} />
-              <DetailField label="Reservas este mes" value={parking.reservasMonth} />
+              <DetailField
+                label="Capacidad física"
+                value={`${parking.capacity} plazas`}
+              />
+              <DetailField
+                label="Cap. marketplace"
+                value={`${parking.marketplaceCapacity} plazas`}
+              />
+              <DetailField
+                label="Reservas este mes"
+                value={parking.reservasMonth}
+              />
             </View>
             <Text style={[p_.sectionLabel, { marginTop: 8 }]}>Servicios</Text>
             <View style={p_.chipsRow}>
@@ -293,8 +791,21 @@ export function ParkingDetailScreen() {
           {parking.score != null && (
             <Card style={{ padding: 16 }}>
               <Text style={p_.sectionLabel}>Score operacional</Text>
-              <Text style={[p_.scoreBig, { color: parking.score >= 80 ? colors.emerald : parking.score >= 60 ? colors.amber : colors.red }]}>
-                {parking.score}<Text style={p_.scoreOf100}> /100</Text>
+              <Text
+                style={[
+                  p_.scoreBig,
+                  {
+                    color:
+                      parking.score >= 80
+                        ? colors.emerald
+                        : parking.score >= 60
+                          ? colors.amber
+                          : colors.red,
+                  },
+                ]}
+              >
+                {parking.score}
+                <Text style={p_.scoreOf100}> /100</Text>
               </Text>
               <View style={{ gap: 8, marginTop: 8 }}>
                 {scoreFactors.map(([label, val]) => (
@@ -303,7 +814,16 @@ export function ParkingDetailScreen() {
                       <Text style={p_.progressLabel}>{label}</Text>
                       <Text style={p_.progressValue}>{val}%</Text>
                     </View>
-                    <ProgressBar pct={val} color={val >= 80 ? colors.emerald : val >= 60 ? colors.amber : colors.red} />
+                    <ProgressBar
+                      pct={val}
+                      color={
+                        val >= 80
+                          ? colors.emerald
+                          : val >= 60
+                            ? colors.amber
+                            : colors.red
+                      }
+                    />
                   </View>
                 ))}
               </View>
@@ -313,7 +833,9 @@ export function ParkingDetailScreen() {
           {parking.rating && (
             <Card style={{ padding: 16 }}>
               <Text style={p_.sectionLabel}>Rating</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
                 <Feather name="star" size={18} color={colors.amber} />
                 <Text style={p_.ratingValue}>{parking.rating}</Text>
                 <Text style={p_.metaText}>/ 5.0</Text>
@@ -323,66 +845,97 @@ export function ParkingDetailScreen() {
 
           <Card style={{ padding: 16, gap: 8 }}>
             <Text style={p_.sectionLabel}>Acciones</Text>
-            <Btn variant="secondary" size="sm">Modificar comisión</Btn>
-            <Btn variant="secondary" size="sm">Agregar nota interna</Btn>
-            <Btn variant="secondary" size="sm">Solicitar información</Btn>
-            <Btn variant="secondary" size="sm">Pausar reservas</Btn>
+            <Btn variant="secondary" size="sm">
+              Modificar comisión
+            </Btn>
+            <Btn variant="secondary" size="sm">
+              Agregar nota interna
+            </Btn>
+            <Btn variant="secondary" size="sm">
+              Solicitar información
+            </Btn>
+            <Btn variant="secondary" size="sm">
+              Pausar reservas
+            </Btn>
           </Card>
         </View>
       )}
 
       {tab === "Finanzas" && (
         <View style={{ gap: 12 }}>
-          <View style={p_.statGrid}>
-            <Card style={p_.finCard}>
-              <Text style={p_.statLabel}>Comisión actual</Text>
-              <Text style={[p_.finValue, { color: colors.blue }]}>${parking.commission}</Text>
-              <Text style={p_.metaText}>por reserva completada</Text>
-            </Card>
-            <Card style={p_.finCard}>
-              <Text style={p_.statLabel}>Comisiones este mes</Text>
-              <Text style={[p_.finValue, { color: colors.emerald }]}>${(parking.reservasMonth * parking.commission).toLocaleString()}</Text>
-              <Text style={p_.metaText}>{parking.reservasMonth} × ${parking.commission}</Text>
-            </Card>
-          </View>
           <Card style={{ padding: 16 }}>
             <Text style={p_.statLabel}>Estado liquidación</Text>
-            <Text style={[p_.finValue, { color: colors.amber, fontSize: 16 }]}>PENDIENTE</Text>
+            <Text style={[p_.finValue, { color: colors.amber, fontSize: 16 }]}>
+              PENDIENTE
+            </Text>
             <Text style={p_.metaText}>Período actual</Text>
-          </Card>
-          <Card style={{ padding: 16 }}>
-            <Text style={p_.sectionLabel}>Historial de cambios de comisión</Text>
-            <View style={{ gap: 8 }}>
-              {commissionHistory.length === 0 && (
-                <Text style={p_.metaText}>Sin cambios registrados — usa la comisión estándar.</Text>
-              )}
-              {commissionHistory.map((h, i) => (
-                <View key={i} style={p_.historyRow}>
-                  <MonoId value={h.date} />
-                  <Text style={p_.metaText}>{h.user}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <Text style={p_.monoRed}>{h.prev}</Text>
-                    <Text style={p_.metaText}>→</Text>
-                    <Text style={p_.monoGreen}>{h.next}</Text>
-                  </View>
-                  <Text style={p_.metaText}>{h.reason}</Text>
-                </View>
-              ))}
-            </View>
           </Card>
         </View>
       )}
 
-      {tab !== "Resumen" && tab !== "Finanzas" && (
+      {tab === "Ubicación" && (
+        <View style={{ gap: 12 }}>
+          <Card style={{ padding: 16 }}>
+            <Text style={p_.sectionLabel}>Ubicación en el mapa</Text>
+            {!savedPin && (
+              <Text style={[p_.metaText, { marginBottom: 8 }]}>
+                Este estacionamiento no tiene ubicación registrada.
+              </Text>
+            )}
+            {pin ? (
+              <ParkingLocationPreview
+                value={pin}
+                height={200}
+                onPress={() => setMapOpen(true)}
+              />
+            ) : (
+              <LocationField value={pin} onPress={() => setMapOpen(true)} />
+            )}
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 8,
+                marginTop: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <Btn
+                variant="primary"
+                size="sm"
+                disabled={!pinMoved || savingPin}
+                onPress={savePin}
+              >
+                {savingPin ? "Guardando…" : "Guardar ubicación"}
+              </Btn>
+            </View>
+            {pinMoved && (
+              <Text style={[p_.metaText, { marginTop: 8 }]}>
+                Guardá para aplicar la nueva ubicación.
+              </Text>
+            )}
+          </Card>
+        </View>
+      )}
+
+      {tab !== "Resumen" && tab !== "Finanzas" && tab !== "Ubicación" && (
         <Card style={{ padding: 40, alignItems: "center" }}>
           <Text style={p_.metaText}>Vista {tab} disponible próximamente</Text>
         </Card>
       )}
 
       <ActionModal visible={showSuspend} onClose={() => setShowSuspend(false)}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <View style={[p_.modalIcon, { backgroundColor: alpha(colors.red, 15) }]}>
-            <Feather name="alert-triangle" size={16} color={colors.red} />
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <View
+            style={[p_.modalIcon, { backgroundColor: alpha(colors.amber, 15) }]}
+          >
+            <Feather name="alert-triangle" size={16} color={colors.amber} />
           </View>
           <View>
             <Text style={p_.modalTitle}>Suspender estacionamiento</Text>
@@ -390,59 +943,237 @@ export function ParkingDetailScreen() {
           </View>
         </View>
         <Text style={p_.modalWarning}>
-          Este parking no podrá recibir nuevas reservas mientras esté suspendido.
+          Este parking no podrá recibir nuevas reservas mientras esté
+          suspendido.
         </Text>
         <Text style={p_.fieldLabelBlock}>Motivo de suspensión *</Text>
-        <Select value={suspendReason} onChange={setSuspendReason} options={suspendReasons} />
+        <Select
+          value={suspendReason}
+          onChange={setSuspendReason}
+          options={suspendReasons}
+        />
         <View style={p_.modalActions}>
-          <Btn variant="secondary" onPress={() => setShowSuspend(false)}>Cancelar</Btn>
-          <Btn variant="danger" disabled={!suspendReason} onPress={() => setShowSuspend(false)}>Confirmar suspensión</Btn>
+          <Btn variant="secondary" onPress={() => setShowSuspend(false)}>
+            Cancelar
+          </Btn>
+          <Btn
+            variant="warning"
+            disabled={!suspendReason || busy}
+            onPress={confirmSuspend}
+          >
+            Confirmar suspensión
+          </Btn>
         </View>
       </ActionModal>
+
+      <ActionModal visible={showDelete} onClose={() => setShowDelete(false)}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <View
+            style={[p_.modalIcon, { backgroundColor: alpha(colors.red, 15) }]}
+          >
+            <Feather name="trash-2" size={16} color={colors.red} />
+          </View>
+          <View>
+            <Text style={p_.modalTitle}>Eliminar estacionamiento</Text>
+            <Text style={p_.metaText}>{parking.name}</Text>
+          </View>
+        </View>
+        <Text style={p_.modalWarning}>
+          Se solicitará la eliminación del estacionamiento y de todos sus datos
+          asociados (reservas, incidencias, penalizaciones, liquidaciones,
+          empleados). La baja se procesa a la brevedad.
+        </Text>
+        <View style={p_.modalActions}>
+          <Btn variant="secondary" onPress={() => setShowDelete(false)}>
+            Cancelar
+          </Btn>
+          <Btn variant="danger" disabled={busy} onPress={confirmDelete}>
+            Solicitar eliminación
+          </Btn>
+        </View>
+      </ActionModal>
+
+      <MapPickerModal
+        visible={mapOpen}
+        initial={pin}
+        onConfirm={setPin}
+        onClose={() => setMapOpen(false)}
+      />
     </Screen>
   );
 }
 
 const p_ = StyleSheet.create({
-  statGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 },
-  statBox: { flexGrow: 1, flexBasis: "47%", padding: 14, borderRadius: 8, borderWidth: 1 },
+  statGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 16,
+  },
+  statBox: {
+    flexGrow: 1,
+    flexBasis: "47%",
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
   statCount: { fontSize: 20, fontWeight: "700" },
   statLabel: { fontSize: 11, color: colors.mutedForeground, marginTop: 2 },
-  filters: { flexDirection: "row", gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
-  rowTitleWrap: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  filters: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  rowTitleWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
   rowTitle: { fontSize: 14, fontWeight: "600", color: colors.foreground },
+  rowSubtitleLine: { fontSize: 12, color: colors.mutedForeground },
+  rowOccupancy: { fontSize: 12, fontWeight: "700", color: colors.foreground },
   scoreText: { fontSize: 15, fontWeight: "700" },
-  pendingBanner: { flexDirection: "row", alignItems: "center", gap: 8, padding: 14, borderRadius: 8, borderWidth: 1, borderColor: alpha(colors.amber, 25), backgroundColor: alpha(colors.amber, 6), marginTop: 12 },
+  pendingBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: alpha(colors.amber, 25),
+    backgroundColor: alpha(colors.amber, 6),
+    marginTop: 12,
+  },
   pendingText: { fontSize: 12, color: colors.amber, flex: 1 },
 
   header: { marginBottom: 12 },
   detailTitle: { fontSize: 18, fontWeight: "700", color: colors.foreground },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4, marginBottom: 4 },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 4,
+    marginBottom: 4,
+  },
   metaText: { fontSize: 12, color: colors.mutedForeground },
-  actionsRow: { flexDirection: "row", gap: 8, marginBottom: 14, flexWrap: "wrap" },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 14,
+    flexWrap: "wrap",
+  },
 
-  sectionLabel: { fontSize: 11, fontWeight: "700", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.mutedForeground,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
   fieldsWrap: { flexDirection: "row", flexWrap: "wrap" },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   chipText: { fontSize: 11, color: colors.mutedForeground },
 
   scoreBig: { fontSize: 32, fontWeight: "700" },
   scoreOf100: { fontSize: 14, color: colors.mutedForeground },
-  progressLabelRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
+  progressLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
   progressLabel: { fontSize: 11, color: colors.mutedForeground },
   progressValue: { fontSize: 11, color: colors.foreground },
   ratingValue: { fontSize: 22, fontWeight: "700", color: colors.foreground },
 
-  finCard: { flexGrow: 1, flexBasis: "47%", padding: 16 },
   finValue: { fontSize: 22, fontWeight: "700", marginVertical: 2 },
-  historyRow: { padding: 10, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: alpha(colors.muted, 60), gap: 4 },
-  monoRed: { fontFamily: "monospace", fontSize: 12, color: colors.red },
-  monoGreen: { fontFamily: "monospace", fontSize: 12, color: colors.emerald },
 
-  modalIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  modalIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   modalTitle: { fontSize: 14, fontWeight: "700", color: colors.foreground },
-  modalWarning: { fontSize: 12, color: colors.red, backgroundColor: alpha(colors.red, 6), borderWidth: 1, borderColor: alpha(colors.red, 20), padding: 10, borderRadius: 6, marginBottom: 14 },
-  fieldLabelBlock: { fontSize: 11, color: colors.mutedForeground, marginBottom: 6 },
-  modalActions: { flexDirection: "row", gap: 10, justifyContent: "flex-end", marginTop: 16 },
+  modalWarning: {
+    fontSize: 12,
+    color: colors.red,
+    backgroundColor: alpha(colors.red, 6),
+    borderWidth: 1,
+    borderColor: alpha(colors.red, 20),
+    padding: 10,
+    borderRadius: 6,
+    marginBottom: 14,
+  },
+  fieldLabelBlock: {
+    fontSize: 11,
+    color: colors.mutedForeground,
+    marginBottom: 6,
+  },
+  fieldError: { fontSize: 11, color: colors.red, marginTop: 4 },
+  mapPickBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: alpha(colors.primary, 6),
+  },
+  mapPickText: { fontSize: 13, color: colors.foreground },
+  modalActions: {
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "flex-end",
+    marginTop: 16,
+  },
+});
+
+const mp_ = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerBtn: { padding: 6, borderRadius: 8 },
+  headerTitle: { fontSize: 15, fontWeight: "600", color: colors.foreground },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  coords: {
+    fontSize: 12,
+    fontFamily: "monospace",
+    color: colors.mutedForeground,
+    textAlign: "center",
+  },
 });

@@ -139,7 +139,7 @@ export function ReportsScreen() {
 
   return (
     <Screen>
-      <SectionHeader title="Reportes & Analytics" subtitle="Métricas globales de la plataforma" />
+      <SectionHeader title="Reportes & Analytics" subtitle="Métricas de tus estacionamientos" />
       <Tabs tabs={['General', 'Funnel', 'Retención', 'Ranking']} active={tab} onChange={setTab} />
       {tabState.status === 'loading' && <LoadingBlock />}
       {tabState.status === 'error' && <ErrorBlock message={tabState.error} onRetry={tabState.reload} />}

@@ -5,8 +5,12 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons'
 
 import { NavProvider, useNav, type Screen } from './src/nav'
+import { AuthProvider, useAuthOptional } from './src/auth/context'
+import { initialsOf } from './src/auth/principal'
+import { LoginScreen } from './src/screens/login'
+import { ProfileScreen } from './src/screens/profile'
 import { colors, alpha, MONO } from './src/theme'
-import { MonoId } from './src/components'
+import { MonoId, LoadingBlock } from './src/components'
 
 import { DashboardScreen } from './src/screens/dashboard'
 import { ParkingsScreen, ParkingDetailScreen } from './src/screens/parkings'
@@ -14,35 +18,29 @@ import { UsersScreen, UserDetailScreen } from './src/screens/users'
 import { ReservationsScreen, ReservationDetailScreen } from './src/screens/reservations'
 import { IncidentsScreen, IncidentDetailScreen } from './src/screens/incidents'
 import { PenaltiesScreen, PenaltyDetailScreen } from './src/screens/penalties'
-import { CommissionsScreen } from './src/screens/commissions'
 import { SettlementsScreen, SettlementDetailScreen } from './src/screens/settlements'
 import { ReportsScreen } from './src/screens/reports'
-import { AuditScreen } from './src/screens/audit'
-import { ConfigurationScreen } from './src/screens/configuration'
 
 type NavGroup = { id: Screen; label: string; icon: keyof typeof Feather.glyphMap; badge?: number; detail?: Screen }
 
 const navItems: NavGroup[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'grid' },
   { id: 'parkings', label: 'Estacionamientos', icon: 'square', badge: 2, detail: 'parking-detail' },
-  { id: 'users', label: 'Usuarios', icon: 'users', detail: 'user-detail' },
+  { id: 'users', label: 'Empleados', icon: 'users', detail: 'user-detail' },
   { id: 'reservations', label: 'Reservas', icon: 'calendar', detail: 'reservation-detail' },
   { id: 'incidents', label: 'Incidencias', icon: 'alert-circle', badge: 2, detail: 'incident-detail' },
   { id: 'penalties', label: 'Penalizaciones', icon: 'alert-triangle', detail: 'penalty-detail' },
-  { id: 'commissions', label: 'Comisiones', icon: 'dollar-sign' },
   { id: 'settlements', label: 'Liquidaciones', icon: 'file-text', badge: 2, detail: 'settlement-detail' },
   { id: 'reports', label: 'Reportes', icon: 'bar-chart-2' },
-  { id: 'audit', label: 'Auditoría', icon: 'shield' },
-  { id: 'configuration', label: 'Configuración', icon: 'settings' },
 ]
 
 const titleByScreen: Record<Screen, string> = {
   dashboard: 'Dashboard', parkings: 'Estacionamientos', 'parking-detail': 'Parking',
-  users: 'Usuarios', 'user-detail': 'Usuario', reservations: 'Reservas',
+  users: 'Empleados', 'user-detail': 'Empleado', reservations: 'Reservas',
   'reservation-detail': 'Reserva', incidents: 'Incidencias', 'incident-detail': 'Incidencia',
-  penalties: 'Penalizaciones', 'penalty-detail': 'Penalización', commissions: 'Comisiones',
+  penalties: 'Penalizaciones', 'penalty-detail': 'Penalización',
   settlements: 'Liquidaciones', 'settlement-detail': 'Liquidación', reports: 'Reportes',
-  audit: 'Auditoría', configuration: 'Configuración',
+  profile: 'Mi perfil',
 }
 
 const searchSuggestions = [
@@ -97,6 +95,7 @@ function GlobalSearch({ visible, onClose }: { visible: boolean; onClose: () => v
 
 function Drawer({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { screen, navigate } = useNav()
+  const { principal, signOut } = useAuthOptional()
   const insets = useSafeAreaInsets()
 
   const activeGroup = navItems.find(n => n.id === screen || n.detail === screen)
@@ -138,11 +137,20 @@ function Drawer({ visible, onClose }: { visible: boolean; onClose: () => void })
           </ScrollView>
 
           <View style={[styles.drawerUser, { paddingBottom: insets.bottom + 12 }]}>
-            <View style={styles.drawerAvatar}><Text style={styles.drawerAvatarText}>MA</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.drawerUserName}>María Admin</Text>
-              <Text style={styles.drawerUserRole}>SUPER_ADMIN</Text>
+            <View style={styles.drawerAvatar}>
+              <Text style={styles.drawerAvatarText}>{principal ? initialsOf(principal.name) : '—'}</Text>
             </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.drawerUserName}>{principal?.name ?? 'Sin sesión'}</Text>
+              <Text style={styles.drawerUserRole}>
+                {principal ? 'Admin · solo sus parkings' : ''}
+              </Text>
+            </View>
+            {principal ? (
+              <Pressable onPress={() => { signOut(); onClose() }} style={{ padding: 6 }}>
+                <Feather name="log-out" size={16} color={colors.mutedForeground} />
+              </Pressable>
+            ) : null}
           </View>
         </Pressable>
       </Pressable>
@@ -157,18 +165,58 @@ const screens: Record<Screen, React.FC> = {
   reservations: ReservationsScreen, 'reservation-detail': ReservationDetailScreen,
   incidents: IncidentsScreen, 'incident-detail': IncidentDetailScreen,
   penalties: PenaltiesScreen, 'penalty-detail': PenaltyDetailScreen,
-  commissions: CommissionsScreen,
   settlements: SettlementsScreen, 'settlement-detail': SettlementDetailScreen,
   reports: ReportsScreen,
-  audit: AuditScreen,
-  configuration: ConfigurationScreen,
+  profile: ProfileScreen,
+}
+
+// Parking employees get a stripped shell: only Reservas (+ its detail), no
+// drawer, no search. Everything else is admin-only (backend enforces it too).
+function EmployeeShell() {
+  const { screen, canBack, back } = useNav()
+  const { principal, signOut } = useAuthOptional()
+  const insets = useSafeAreaInsets()
+  const current = screen === 'reservation-detail' ? 'reservation-detail' : 'reservations'
+  const ScreenComponent = screens[current]
+
+  return (
+    <View style={styles.flex1}>
+      <View style={[styles.topbar, { paddingTop: insets.top + 8 }]}>
+        <Pressable onPress={canBack ? back : undefined} style={styles.topbarBtn}>
+          <Feather name={canBack ? 'arrow-left' : 'calendar'} size={19} color={colors.foreground} />
+        </Pressable>
+        <Text style={styles.topbarTitle} numberOfLines={1}>
+          {current === 'reservation-detail' ? 'Reserva' : 'Reservas'}
+        </Text>
+        <Text style={styles.employeeName} numberOfLines={1}>{principal?.name}</Text>
+        <Pressable onPress={() => signOut()} style={styles.topbarBtn}>
+          <Feather name="log-out" size={18} color={colors.foreground} />
+        </Pressable>
+      </View>
+      <View style={styles.flex1}><ScreenComponent /></View>
+    </View>
+  )
 }
 
 function Root() {
-  const { screen, canBack, back } = useNav()
+  const { screen, canBack, back, navigate } = useNav()
+  const { status, principal } = useAuthOptional()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const insets = useSafeAreaInsets()
+
+  if (status === 'loading') {
+    return <View style={[styles.flex1, { justifyContent: 'center' }]}><LoadingBlock /></View>
+  }
+  if (status === 'unauthenticated') {
+    return (
+      <View style={[styles.flex1, { paddingTop: insets.top + 8 }]}>
+        <LoginScreen />
+      </View>
+    )
+  }
+
+  if (principal?.kind === 'employee') return <EmployeeShell />
 
   const ScreenComponent = screens[screen]
 
@@ -186,6 +234,9 @@ function Root() {
           <Feather name="bell" size={18} color={colors.foreground} />
           <View style={styles.notifDot} />
         </Pressable>
+        <Pressable onPress={() => navigate('profile')} style={styles.topbarBtn}>
+          <Feather name="user" size={18} color={screen === 'profile' ? colors.primary : colors.foreground} />
+        </Pressable>
       </View>
 
       <View style={styles.flex1}>
@@ -202,9 +253,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={[styles.flex1, { backgroundColor: colors.background }]}>
-        <NavProvider>
-          <Root />
-        </NavProvider>
+        <AuthProvider>
+          <NavProvider>
+            <Root />
+          </NavProvider>
+        </AuthProvider>
         <StatusBar style="light" />
       </View>
     </SafeAreaProvider>
@@ -220,6 +273,7 @@ const styles = StyleSheet.create({
   },
   topbarBtn: { padding: 8, borderRadius: 8 },
   topbarTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground, marginLeft: 2 },
+  employeeName: { fontSize: 12, color: colors.mutedForeground, maxWidth: 120 },
   notifDot: { position: 'absolute', top: 6, right: 6, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.red },
 
   drawerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', flexDirection: 'row' },

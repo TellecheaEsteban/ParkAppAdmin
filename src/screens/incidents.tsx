@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons'
 import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, MonoId, ListRow, DetailField, EmptyState, LoadingBlock, ErrorBlock } from '../components'
 import { incidentsApi } from '../api/admin.incidents.api'
 import { useAsync } from '../hooks/useAsync'
+import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useNav } from '../nav'
 import { colors, alpha } from '../theme'
 
@@ -16,8 +17,9 @@ export function IncidentsScreen() {
   const { navigate } = useNav()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const { parkingId, node: parkingFilter } = useParkingFilter()
 
-  const state = useAsync(() => incidentsApi.list(), [])
+  const state = useAsync(() => incidentsApi.list({ parkingId }), [parkingId])
 
   if (state.status === 'loading') return <Screen><SectionHeader title="Incidencias" /><LoadingBlock /></Screen>
   if (state.status === 'error') return <Screen><SectionHeader title="Incidencias" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
@@ -61,6 +63,7 @@ export function IncidentsScreen() {
             { value: 'RESOLVED', label: 'Resueltas' }, { value: 'CLOSED', label: 'Cerradas' },
           ]} />
         </View>
+        {parkingFilter && <View style={i_.parkingFilterRow}>{parkingFilter}</View>}
         {filtered.length === 0 ? (
           <EmptyState icon="check-circle" title="No hay incidencias" />
         ) : filtered.map(inc => (
@@ -161,6 +164,7 @@ const i_ = StyleSheet.create({
   statLabel: { fontSize: 11, color: colors.mutedForeground, marginTop: 2 },
 
   filters: { flexDirection: 'row', gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  parkingFilterRow: { paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   metaText: { fontSize: 12, color: colors.mutedForeground },
 

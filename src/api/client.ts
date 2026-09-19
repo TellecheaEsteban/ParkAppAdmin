@@ -3,6 +3,7 @@
 // place that knows about ENV.apiUrl, auth headers, timeouts and logging.
 import { ENV } from '../config/env'
 import { getAccessToken } from '../auth/session'
+import { getDevIdentity } from '../auth/devIdentity'
 
 export type ApiErrorKind = 'network' | 'timeout' | 'http' | 'config'
 
@@ -75,6 +76,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (auth) {
     const token = await getAccessToken()
     if (token) headers.Authorization = `Bearer ${token}`
+    // Dev fallback: if SecureStore didn't persist the token, the backend still
+    // gets the right identity from this header (it checks bearer first).
+    if (ENV.authMode === 'dev') {
+      const email = getDevIdentity()
+      if (email) headers['x-admin-email'] = email
+    }
   }
 
   const controller = new AbortController()

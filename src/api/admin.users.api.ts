@@ -1,49 +1,45 @@
 import { apiClient } from './client'
 
-export interface AdminVehicle {
-  plate: string
-  type: string
-  brand: string
-  model: string
-}
-
-export interface AdminUser {
+// "Usuarios" in the admin app = parking employees (staff). An employee works at
+// one or more parkings (many-to-many). `parkings` / `parkingIds` are already
+// filtered to the caller's scope — an owner only sees the parkings they own.
+// Route stays /admin/users.
+export interface AdminEmployee {
   id: string
+  firstName: string
+  lastName: string
   name: string
   email: string
-  phone: string
-  vehicles: AdminVehicle[]
-  reservas: number
-  noShows: number
-  penalties: number
+  phone: string | null
+  role: 'MANAGER' | 'ATTENDANT'
   status: 'ACTIVE' | 'SUSPENDED' | 'BLOCKED'
+  parkings: string[]
+  parkingIds: string[]
   createdAt: string
 }
 
-export interface AdminUserReservation {
-  id: string
-  parking: string
-  user: string
-  vehicle: string
-  entradaPrevista: string
-  salidaPrevista: string
-  entradaReal: string | null
-  salidaReal: string | null
-  status: string
-  price: number
-  commission: number
+export interface EmployeePayload {
+  firstName: string
+  lastName: string
+  email: string
+  password?: string // required on create; omit on edit to keep it
+  role: 'MANAGER' | 'ATTENDANT'
+  parkingIds: string[]
 }
 
 export const usersApi = {
-  list: (params?: { search?: string; status?: string }) =>
-    apiClient.get<AdminUser[]>('/admin/users', params),
+  list: (params?: { search?: string; status?: string; parkingId?: string }) =>
+    apiClient.get<AdminEmployee[]>('/admin/users', params),
 
   getById: (id: string) =>
-    apiClient.get<AdminUser>(`/admin/users/${id}`),
+    apiClient.get<AdminEmployee>(`/admin/users/${id}`),
 
-  getReservations: (id: string) =>
-    apiClient.get<AdminUserReservation[]>(`/admin/users/${id}/reservations`),
+  create: (payload: EmployeePayload) =>
+    apiClient.post<AdminEmployee>('/admin/users', payload),
+
+  update: (id: string, payload: Partial<EmployeePayload>) =>
+    apiClient.patch<AdminEmployee>(`/admin/users/${id}`, payload),
 
   updateStatus: (id: string, status: string, reason?: string) =>
-    apiClient.patch<AdminUser>(`/admin/users/${id}/status`, { status, reason }),
+    apiClient.patch<AdminEmployee>(`/admin/users/${id}/status`, { status, reason }),
 }

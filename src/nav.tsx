@@ -8,11 +8,9 @@ export type Screen =
   | 'reservations' | 'reservation-detail'
   | 'incidents' | 'incident-detail'
   | 'penalties' | 'penalty-detail'
-  | 'commissions'
   | 'settlements' | 'settlement-detail'
   | 'reports'
-  | 'audit'
-  | 'configuration'
+  | 'profile'
 
 type Params = Record<string, unknown>
 

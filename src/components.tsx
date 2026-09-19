@@ -71,9 +71,14 @@ export function Card({ children, style }: { children: ReactNode; style?: object 
   return <View style={[s.card, style]}>{children}</View>
 }
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, scrollEnabled = true }: { children: ReactNode; scrollEnabled?: boolean }) {
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={s.screen}
+      contentContainerStyle={s.screenContent}
+      showsVerticalScrollIndicator={false}
+      scrollEnabled={scrollEnabled}
+    >
       {children}
     </ScrollView>
   )
@@ -98,7 +103,7 @@ export function MonoId({ value }: { value: string }) {
 // ---------------------------------------------------------------------------
 // Button
 // ---------------------------------------------------------------------------
-type BtnVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
+type BtnVariant = 'primary' | 'secondary' | 'danger' | 'warning' | 'ghost'
 export function Btn({ children, variant = 'primary', size = 'md', onPress, disabled, style }: {
   children: ReactNode; variant?: BtnVariant; size?: 'sm' | 'md'
   onPress?: () => void; disabled?: boolean; style?: object
@@ -107,6 +112,7 @@ export function Btn({ children, variant = 'primary', size = 'md', onPress, disab
     primary: { bg: colors.primary, border: colors.primary, text: '#fff' },
     secondary: { bg: 'transparent', border: colors.border, text: colors.foreground },
     danger: { bg: alpha(colors.red, 10), border: alpha(colors.red, 25), text: colors.red },
+    warning: { bg: alpha(colors.amber, 12), border: alpha(colors.amber, 30), text: colors.amber },
     ghost: { bg: 'transparent', border: 'transparent', text: colors.mutedForeground },
   }
   const v = variants[variant]
@@ -124,16 +130,34 @@ export function Btn({ children, variant = 'primary', size = 'md', onPress, disab
 // ---------------------------------------------------------------------------
 // Input / Select
 // ---------------------------------------------------------------------------
-export function Input({ placeholder, value, onChangeText, style, keyboardType }: {
+export function Input({ placeholder, value, onChangeText, style, keyboardType, autoCapitalize, maxLength, secureTextEntry }: {
   placeholder?: string; value?: string; onChangeText?: (v: string) => void; style?: object
   keyboardType?: 'default' | 'numeric'
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'
+  maxLength?: number
+  secureTextEntry?: boolean
 }) {
-  return (
+  const [reveal, setReveal] = useState(false)
+
+  const field = (
     <TextInput
       placeholder={placeholder} value={value} onChangeText={onChangeText}
       placeholderTextColor={colors.mutedForeground} keyboardType={keyboardType}
-      style={[s.input, style]}
+      autoCapitalize={autoCapitalize} maxLength={maxLength}
+      secureTextEntry={secureTextEntry && !reveal}
+      style={secureTextEntry ? [s.inputText, { flex: 1 }] : [s.input, style]}
     />
+  )
+
+  if (!secureTextEntry) return field
+
+  return (
+    <View style={[s.input, s.inputRow, style]}>
+      {field}
+      <Pressable onPress={() => setReveal(r => !r)} hitSlop={10} style={{ paddingLeft: 8 }}>
+        <Feather name={reveal ? 'eye-off' : 'eye'} size={16} color={colors.mutedForeground} />
+      </Pressable>
+    </View>
   )
 }
 
@@ -295,11 +319,12 @@ export function Toggle({ label, sub, value, onChange }: { label: string; sub?: s
 export function ActionModal({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   return (
     <RNModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={s.modalBackdrop} onPress={onClose}>
-        <Pressable style={s.modalCard} onPress={e => e.stopPropagation()}>
-          {children}
-        </Pressable>
-      </Pressable>
+      <View style={s.modalBackdrop}>
+        {/* Dismiss layer sits *behind* the card as a sibling, not a parent, so it
+            never steals scroll/drag gestures from a ScrollView inside the card. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={s.modalCard}>{children}</View>
+      </View>
     </RNModal>
   )
 }
@@ -379,6 +404,8 @@ const s = StyleSheet.create({
     backgroundColor: colors.muted, borderWidth: 1, borderColor: colors.border, borderRadius: 6,
     paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.foreground,
   },
+  inputRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
+  inputText: { fontSize: 14, color: colors.foreground, paddingVertical: 10 },
 
   select: {
     backgroundColor: colors.muted, borderWidth: 1, borderColor: colors.border, borderRadius: 6,

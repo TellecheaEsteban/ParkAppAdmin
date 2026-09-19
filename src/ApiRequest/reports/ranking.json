@@ -1,7 +1,0 @@
-[
-  { "name": "Parking Microcentro", "reservas": 312, "ingresos": 748800, "ocupacion": 87, "noShow": 12, "cancelacion": 8 },
-  { "name": "Parking Centro", "reservas": 184, "ingresos": 441600, "ocupacion": 76, "noShow": 6, "cancelacion": 11 },
-  { "name": "Parking Belgrano R", "reservas": 123, "ingresos": 295200, "ocupacion": 72, "noShow": 3, "cancelacion": 9 },
-  { "name": "Parking Palermo", "reservas": 97, "ingresos": 232800, "ocupacion": 68, "noShow": 18, "cancelacion": 14 },
-  { "name": "Parking San Isidro", "reservas": 67, "ingresos": 160800, "ocupacion": 62, "noShow": 2, "cancelacion": 7 }
-]

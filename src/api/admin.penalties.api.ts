@@ -17,7 +17,7 @@ export interface PenaltyRule {
 }
 
 export const penaltiesApi = {
-  list: (params?: { search?: string; status?: string }) =>
+  list: (params?: { search?: string; status?: string; parkingId?: string }) =>
     apiClient.get<AdminPenalty[]>('/admin/penalties', params),
 
   getById: (id: string) =>

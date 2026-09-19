@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons'
 import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, MonoId, ListRow, EmptyState, ActionModal, LoadingBlock, ErrorBlock } from '../components'
 import { settlementsApi } from '../api/admin.settlements.api'
 import { useAsync } from '../hooks/useAsync'
+import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useNav } from '../nav'
 import { colors, alpha } from '../theme'
 
@@ -19,8 +20,9 @@ export function SettlementsScreen() {
   const { navigate } = useNav()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const { parkingId, node: parkingFilter } = useParkingFilter()
 
-  const state = useAsync(() => settlementsApi.list(), [])
+  const state = useAsync(() => settlementsApi.list({ parkingId }), [parkingId])
 
   if (state.status === 'loading') return <Screen><SectionHeader title="Liquidaciones" /><LoadingBlock /></Screen>
   if (state.status === 'error') return <Screen><SectionHeader title="Liquidaciones" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
@@ -55,6 +57,7 @@ export function SettlementsScreen() {
             { value: '', label: 'Todos' }, { value: 'PENDING', label: 'Pendientes' }, { value: 'PAID', label: 'Pagadas' }, { value: 'DISPUTED', label: 'En disputa' },
           ]} />
         </View>
+        {parkingFilter && <View style={st.parkingFilterRow}>{parkingFilter}</View>}
         {filtered.length === 0 ? (
           <EmptyState icon="file-text" title="No hay liquidaciones" />
         ) : filtered.map(s => (
@@ -148,6 +151,7 @@ const st = StyleSheet.create({
   statLabel: { fontSize: 11, color: colors.mutedForeground, marginTop: 2 },
 
   filters: { flexDirection: 'row', gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  parkingFilterRow: { paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   rowTitle: { fontSize: 14, fontWeight: '600', color: colors.foreground },
   totalText: { fontSize: 13, fontWeight: '700', fontFamily: 'monospace', color: colors.emerald },

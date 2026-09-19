@@ -8,21 +8,9 @@ export interface DashboardKpi {
   color: string
 }
 
-export interface DashboardAlert {
-  type: 'error' | 'warning' | 'info'
-  icon: string
-  text: string
-  time: string
-}
-
 export interface ExecutiveDashboard {
+  scope: 'own'
   kpis: DashboardKpi[]
-  reservasDiarias: { date: string; reservas: number; completadas?: number }[]
-  comisionesMensuales: { mes: string; comisiones: number }[]
-  usuariosNuevos: { mes: string; nuevos: number }[]
-  usuariosActivos: number
-  retentionMoM: string
-  alerts: DashboardAlert[]
 }
 
 export interface ActiveReservationSummary {
@@ -48,6 +36,7 @@ export interface OpenIncidentSummary {
 }
 
 export interface OperationalDashboard {
+  scope: 'own'
   kpis: DashboardKpi[]
   activeReservations: ActiveReservationSummary[]
   moreActiveCount: number
@@ -57,6 +46,8 @@ export interface OperationalDashboard {
 }
 
 export const dashboardApi = {
-  executive: () => apiClient.get<ExecutiveDashboard>('/admin/dashboard/executive'),
-  operational: () => apiClient.get<OperationalDashboard>('/admin/dashboard/operational'),
+  executive: (parkingId?: string) =>
+    apiClient.get<ExecutiveDashboard>('/admin/dashboard/executive', { parkingId }),
+  operational: (parkingId?: string) =>
+    apiClient.get<OperationalDashboard>('/admin/dashboard/operational', { parkingId }),
 }

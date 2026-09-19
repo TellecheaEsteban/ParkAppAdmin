@@ -23,7 +23,7 @@ export interface AdminIncidentDetail extends AdminIncident {
 }
 
 export const incidentsApi = {
-  list: (params?: { search?: string; status?: string }) =>
+  list: (params?: { search?: string; status?: string; parkingId?: string }) =>
     apiClient.get<AdminIncident[]>('/admin/incidents', params),
 
   getById: (id: string) =>

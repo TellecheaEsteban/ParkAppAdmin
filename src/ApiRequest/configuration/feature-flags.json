@@ -1,7 +1,0 @@
-[
-  { "key": "enable_reviews", "label": "Enable Reviews", "sub": "Permite que los usuarios dejen reseñas de los parkings", "enabled": false },
-  { "key": "enable_advanced_reports", "label": "Enable Advanced Reports", "sub": "Activa reportes de cohorts y análisis avanzado", "enabled": false },
-  { "key": "enable_conditional_reservations", "label": "Enable Conditional Reservations", "sub": "Reservas con confirmación del parking requerida", "enabled": false },
-  { "key": "enable_wallet", "label": "Enable Wallet", "sub": "Billetera virtual para usuarios (V2)", "enabled": false },
-  { "key": "enable_dynamic_pricing", "label": "Enable Dynamic Pricing", "sub": "Precios dinámicos por demanda (V3)", "enabled": false }
-]

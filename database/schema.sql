@@ -14,7 +14,6 @@ create extension if not exists "pgcrypto"; -- gen_random_uuid()
 -- Enums
 -- ---------------------------------------------------------------------------
 
-create type admin_role as enum ('SUPER_ADMIN', 'OPERATIONS', 'SUPPORT', 'FINANCE', 'ANALYST');
 create type admin_status as enum ('ACTIVE', 'SUSPENDED');
 
 create type zone_status as enum ('ACTIVE', 'COMING_SOON', 'DISABLED');
@@ -23,6 +22,7 @@ create type parking_admin_status as enum ('DRAFT', 'PENDING_APPROVAL', 'ACTIVE',
 create type parking_operational_status as enum ('OPEN', 'CLOSED', 'TEMPORARILY_CLOSED', 'FULL');
 
 create type user_status as enum ('ACTIVE', 'SUSPENDED', 'BLOCKED', 'DELETED');
+create type employee_role as enum ('MANAGER', 'ATTENDANT');
 
 create type reservation_status as enum (
   'PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED',
@@ -48,34 +48,18 @@ create type adjustment_type as enum ('BONIFICACION', 'CREDITO', 'DEBITO', 'CORRE
 create type reason_category as enum ('CANCELLATION', 'SUSPENSION', 'PENALTY_WAIVER', 'ADJUSTMENT', 'INCIDENT');
 
 -- ---------------------------------------------------------------------------
--- Internal staff & platform-wide config
+-- Admin accounts. Every admin_users row is the same kind of account — an
+-- admin who owns zero or more parkings (parkings.owner_admin_id) and has full
+-- access to their own parkings' features. No role/tier distinction.
 -- ---------------------------------------------------------------------------
 
 create table admin_users (
   id          uuid primary key default gen_random_uuid(),
   name        text not null,
   email       text not null unique,
-  role        admin_role not null,
   status      admin_status not null default 'ACTIVE',
   created_at  timestamptz not null default now()
 );
-
-create table feature_flags (
-  key         text primary key,
-  label       text not null,
-  description text,
-  enabled     boolean not null default false,
-  updated_at  timestamptz not null default now()
-);
-
-create table platform_settings (
-  singleton                   boolean primary key default true check (singleton),
-  arrival_window_minutes      int not null default 30,
-  cancellation_window_minutes int not null default 15,
-  default_commission_amount   numeric(12, 2) not null default 500,
-  updated_at                  timestamptz not null default now()
-);
-insert into platform_settings (singleton) values (true);
 
 create table reason_catalog (
   id       serial primary key,
@@ -117,11 +101,12 @@ create table parkings (
   address                     text not null,
   city                        text not null,
   zone_id                     text references zones(id),
+  owner_admin_id              uuid references admin_users(id), -- the admin who created this parking; set at creation
+  location                    jsonb, -- GeoJSON Point { type:"Point", coordinates:[lng,lat] }; required at creation
   admin_status                parking_admin_status not null default 'DRAFT',
   operational_status          parking_operational_status not null default 'CLOSED',
   capacity                    int not null check (capacity >= 0),
   marketplace_capacity        int not null check (marketplace_capacity >= 0 and marketplace_capacity <= capacity),
-  commission_amount           numeric(12, 2) not null,
   rating                      numeric(2, 1) check (rating between 0 and 5),
   score                       int check (score between 0 and 100),
   arrival_window_minutes      int,
@@ -135,22 +120,37 @@ create table parking_services (
   primary key (parking_id, service_id)
 );
 
-create table commission_changes (
-  id                  bigserial primary key,
-  parking_id          text not null references parkings(id) on delete cascade,
-  prev_amount         numeric(12, 2) not null,
-  next_amount         numeric(12, 2) not null,
-  changed_by_admin_id uuid not null references admin_users(id),
-  reason              text not null,
-  created_at          timestamptz not null default now()
+create index on parkings (owner_admin_id);
+
+-- ---------------------------------------------------------------------------
+-- Parking employees (staff). Many-to-many with parkings: an employee works at
+-- one or more parkings and, through them, belongs to those parkings' owners.
+-- ---------------------------------------------------------------------------
+
+create table employees (
+  id            text primary key,
+  first_name    text not null,
+  last_name     text not null,
+  email         text not null unique,
+  phone         text,
+  password_hash text not null, -- scrypt (see ParkAppManager/src/common/password.ts)
+  role          employee_role not null default 'ATTENDANT',
+  status        user_status not null default 'ACTIVE',
+  created_at    timestamptz not null default now()
 );
-create index on commission_changes (parking_id, created_at desc);
+
+create table employee_parkings (
+  employee_id text not null references employees(id) on delete cascade,
+  parking_id  text not null references parkings(id) on delete cascade,
+  primary key (employee_id, parking_id)
+);
+-- (Prisma models this as an implicit relation table `_EmployeeToParking`.)
 
 -- ---------------------------------------------------------------------------
--- Drivers & vehicles
+-- Drivers & vehicles (the reservation customer, from the driver app)
 -- ---------------------------------------------------------------------------
 
-create table users (
+create table drivers (
   id         text primary key,
   name       text not null,
   email      text not null unique,
@@ -161,13 +161,13 @@ create table users (
 
 create table vehicles (
   id              uuid primary key default gen_random_uuid(),
-  user_id         text not null references users(id) on delete cascade,
+  driver_id       text not null references drivers(id) on delete cascade,
   plate           text not null unique,
   vehicle_type_id int not null references vehicle_types(id),
   brand           text,
   model           text
 );
-create index on vehicles (user_id);
+create index on vehicles (driver_id);
 
 -- ---------------------------------------------------------------------------
 -- Reservations & their timeline
@@ -177,7 +177,7 @@ create table reservations (
   id                      bigserial primary key,
   display_code            text not null unique, -- e.g. '#82731'
   parking_id              text not null references parkings(id),
-  user_id                 text not null references users(id),
+  driver_id               text not null references drivers(id),
   vehicle_id              uuid not null references vehicles(id),
   status                  reservation_status not null default 'PENDING',
   entrada_prevista        timestamptz not null,
@@ -187,13 +187,12 @@ create table reservations (
   arrival_window_minutes  int not null, -- snapshot from parking/platform default at booking time
   price_estimated         numeric(12, 2) not null,
   price_final             numeric(12, 2),
-  commission_amount       numeric(12, 2) not null default 0,
   billing_policy          billing_policy not null default 'RESERVED_TIME',
   created_at              timestamptz not null default now(),
   check (salida_prevista > entrada_prevista)
 );
 create index on reservations (parking_id, entrada_prevista);
-create index on reservations (user_id);
+create index on reservations (driver_id);
 create index on reservations (status);
 
 create table reservation_events (
@@ -221,7 +220,7 @@ create table incidents (
   type               incident_type not null,
   priority           incident_priority not null default 'MEDIUM',
   reservation_id     bigint references reservations(id),
-  user_id            text references users(id),
+  driver_id          text references drivers(id),
   parking_id         text references parkings(id),
   status             incident_status not null default 'OPEN',
   assignee_admin_id  uuid references admin_users(id),
@@ -246,9 +245,9 @@ create index on incident_notes (incident_id, created_at);
 create table penalties (
   id                       text primary key,
   type                     penalty_type not null,
-  responsible_user_id      text references users(id),
+  responsible_driver_id    text references drivers(id),
   responsible_parking_id   text references parkings(id),
-  beneficiary_user_id      text references users(id),
+  beneficiary_driver_id    text references drivers(id),
   beneficiary_parking_id   text references parkings(id),
   reservation_id           bigint references reservations(id),
   amount                   numeric(12, 2) not null check (amount >= 0),
@@ -256,14 +255,14 @@ create table penalties (
   waived_reason            text,
   created_at               timestamptz not null default now(),
   constraint responsible_xor check (
-    (responsible_user_id is not null) <> (responsible_parking_id is not null)
+    (responsible_driver_id is not null) <> (responsible_parking_id is not null)
   ),
   constraint beneficiary_xor check (
-    (beneficiary_user_id is not null) <> (beneficiary_parking_id is not null)
+    (beneficiary_driver_id is not null) <> (beneficiary_parking_id is not null)
   )
 );
 create index on penalties (status);
-create index on penalties (responsible_user_id);
+create index on penalties (responsible_driver_id);
 create index on penalties (responsible_parking_id);
 
 -- ---------------------------------------------------------------------------

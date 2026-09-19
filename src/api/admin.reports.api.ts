@@ -1,6 +1,7 @@
 import { apiClient } from './client'
 
 export interface GeneralReport {
+  scope: 'own'
   periodMetrics: { label: string; value: string; sub: string }[]
   reservasDiarias: { date: string; reservas: number }[]
   comisionesMensuales: { mes: string; comisiones: number }[]
@@ -28,8 +29,8 @@ export interface RankingEntry {
 }
 
 export const reportsApi = {
-  general: () => apiClient.get<GeneralReport>('/admin/reports/general'),
+  general: (parkingId?: string) => apiClient.get<GeneralReport>('/admin/reports/general', { parkingId }),
   funnel: () => apiClient.get<FunnelStage[]>('/admin/reports/funnel'),
   retention: () => apiClient.get<RetentionReport>('/admin/reports/retention'),
-  ranking: () => apiClient.get<RankingEntry[]>('/admin/reports/ranking'),
+  ranking: (parkingId?: string) => apiClient.get<RankingEntry[]>('/admin/reports/ranking', { parkingId }),
 }

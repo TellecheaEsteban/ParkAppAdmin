@@ -1,198 +1,296 @@
-import { useState } from 'react'
-import { View, Text, StyleSheet } from 'react-native'
+import { useEffect, useState } from 'react'
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import {
-  Screen, SectionHeader, Card, Badge, Btn, Input, Select, Tabs, MonoId, ListRow,
+  Screen, SectionHeader, Card, Badge, Btn, Input, Select, MonoId, ListRow,
   DetailField, ActionModal, EmptyState, LoadingBlock, ErrorBlock,
 } from '../components'
-import { usersApi } from '../api/admin.users.api'
-import { useAsync } from '../hooks/useAsync'
+import { usersApi, AdminEmployee, EmployeePayload } from '../api/admin.users.api'
+import { parkingsApi } from '../api/admin.parkings.api'
+import { useAsync, describeError } from '../hooks/useAsync'
+import { useParkingFilter } from '../hooks/useParkingFilter'
+import { useAuth } from '../auth/context'
 import { useNav } from '../nav'
 import { colors, alpha } from '../theme'
 
+const roleLabel: Record<string, string> = { MANAGER: 'Encargado', ATTENDANT: 'Operario' }
+const roleOptions = [
+  { value: 'ATTENDANT', label: 'Operario' },
+  { value: 'MANAGER', label: 'Encargado' },
+]
+
+const parkingsLabel = (e: AdminEmployee) => (e.parkings.length ? e.parkings.join(', ') : '—')
+
 const blockReasons = [
   { value: '', label: 'Seleccionar motivo' },
-  { value: 'Comportamiento fraudulento', label: 'Comportamiento fraudulento' },
-  { value: 'Múltiples no-shows', label: 'Múltiples no-shows' },
-  { value: 'Disputas frecuentes', label: 'Disputas frecuentes' },
-  { value: 'Solicitud del usuario', label: 'Solicitud del usuario' },
+  { value: 'Baja del parking', label: 'Baja del parking' },
+  { value: 'Incumplimiento', label: 'Incumplimiento' },
+  { value: 'Licencia', label: 'Licencia' },
   { value: 'Otro', label: 'Otro' },
 ]
 
 export function UsersScreen() {
   const { navigate } = useNav()
+  const { principal } = useAuth()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [showNew, setShowNew] = useState(false)
 
-  const state = useAsync(() => usersApi.list(), [])
+  const { parkingId, node: parkingFilter } = useParkingFilter()
+  const state = useAsync(() => usersApi.list({ parkingId }), [principal.id, parkingId])
 
-  if (state.status === 'loading') return <Screen><SectionHeader title="Usuarios" /><LoadingBlock /></Screen>
-  if (state.status === 'error') return <Screen><SectionHeader title="Usuarios" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
+  if (state.status === 'loading') return <Screen><SectionHeader title="Empleados" /><LoadingBlock /></Screen>
+  if (state.status === 'error') return <Screen><SectionHeader title="Empleados" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
 
-  const users = state.data
-  const filtered = users.filter(u =>
-    (u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase())) &&
-    (!statusFilter || u.status === statusFilter),
+  const employees = state.data
+  const filtered = employees.filter(e =>
+    (e.name.toLowerCase().includes(search.toLowerCase()) ||
+      e.email.toLowerCase().includes(search.toLowerCase()) ||
+      e.parkings.join(' ').toLowerCase().includes(search.toLowerCase())) &&
+    (!statusFilter || e.status === statusFilter),
   )
 
   return (
     <Screen>
-      <SectionHeader title="Usuarios" subtitle={`${users.length} usuarios registrados`} />
+      <SectionHeader
+        title="Empleados"
+        subtitle={`${employees.length} en tus estacionamientos`}
+        actions={<Btn variant="primary" size="sm" onPress={() => setShowNew(true)}>+ Nuevo</Btn>}
+      />
       <Card>
         <View style={u_.filters}>
-          <Input placeholder="Buscar por nombre o email..." value={search} onChangeText={setSearch} style={{ flex: 1 }} />
+          <Input placeholder="Buscar por nombre, email o parking..." value={search} onChangeText={setSearch} style={{ flex: 1 }} />
           <Select value={statusFilter} onChange={setStatusFilter} options={[
             { value: '', label: 'Todos' }, { value: 'ACTIVE', label: 'Activos' },
-            { value: 'SUSPENDED', label: 'Suspendidos' }, { value: 'BLOCKED', label: 'Bloqueados' },
+            { value: 'SUSPENDED', label: 'Suspendidos' },
           ]} />
         </View>
+        {parkingFilter && <View style={u_.parkingFilterRow}>{parkingFilter}</View>}
         {filtered.length === 0 ? (
-          <EmptyState icon="search" title="Sin resultados" />
-        ) : filtered.map(user => (
+          <EmptyState
+            icon="users"
+            title="Sin empleados"
+            message={employees.length === 0 ? 'No hay empleados en tus estacionamientos.' : 'No hay empleados para estos filtros.'}
+          />
+        ) : filtered.map(emp => (
           <ListRow
-            key={user.id}
-            onPress={() => navigate('user-detail', { id: user.id })}
-            title={<View style={u_.rowTitleWrap}><Text style={u_.rowTitle}>{user.name}</Text><Badge status={user.status} /></View>}
-            subtitle={`${user.email} · ${user.reservas} reservas${user.noShows > 0 ? ` · ${user.noShows} no-shows` : ''}`}
+            key={emp.id}
+            onPress={() => navigate('user-detail', { id: emp.id })}
+            title={
+              <View style={u_.rowTitleWrap}>
+                <Text style={u_.rowTitle}>{emp.name}</Text>
+                <Badge status={emp.status} />
+              </View>
+            }
+            subtitle={`${roleLabel[emp.role] ?? emp.role} · ${parkingsLabel(emp)}`}
           />
         ))}
       </Card>
+
+      <EmployeeFormModal
+        visible={showNew}
+        onClose={() => setShowNew(false)}
+        onSaved={() => { setShowNew(false); state.reload() }}
+      />
     </Screen>
   )
 }
 
 export function UserDetailScreen() {
   const { params } = useNav()
-  const [tab, setTab] = useState('Resumen')
   const [showBlock, setShowBlock] = useState(false)
+  const [showEdit, setShowEdit] = useState(false)
   const [blockReason, setBlockReason] = useState('')
 
-  const userState = useAsync(() => usersApi.getById(params.id), [params.id])
-  const reservationsState = useAsync(() => usersApi.getReservations(params.id), [params.id])
+  const state = useAsync(() => usersApi.getById(params.id as string), [params.id])
 
-  if (userState.status === 'loading') return <Screen><LoadingBlock /></Screen>
-  if (userState.status === 'error') return <Screen><ErrorBlock message={userState.error} onRetry={userState.reload} /></Screen>
+  if (state.status === 'loading') return <Screen><LoadingBlock /></Screen>
+  if (state.status === 'error') return <Screen><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
 
-  const user = userState.data
-  const recentReservations = reservationsState.status === 'success' ? reservationsState.data : []
+  const emp = state.data
+
+  const doStatus = async (status: string) => {
+    await usersApi.updateStatus(emp.id, status, blockReason || undefined)
+    setShowBlock(false)
+    setBlockReason('')
+    state.reload()
+  }
 
   return (
     <Screen>
       <View style={u_.headerRow}>
-        <View style={u_.avatar}><Text style={u_.avatarText}>{user.name.charAt(0)}</Text></View>
+        <View style={u_.avatar}><Text style={u_.avatarText}>{emp.name.charAt(0)}</Text></View>
         <View style={{ flex: 1 }}>
-          <View style={u_.rowTitleWrap}><Text style={u_.detailTitle}>{user.name}</Text><Badge status={user.status} /></View>
-          <Text style={u_.metaText}>{user.email}</Text>
-          <Text style={u_.metaText}>{user.phone}</Text>
-          <MonoId value={user.id} />
+          <View style={u_.rowTitleWrap}><Text style={u_.detailTitle}>{emp.name}</Text><Badge status={emp.status} /></View>
+          <Text style={u_.metaText}>{roleLabel[emp.role] ?? emp.role} · {parkingsLabel(emp)}</Text>
+          <Text style={u_.metaText}>{emp.email}</Text>
+          <MonoId value={emp.id} />
         </View>
       </View>
 
       <View style={u_.actionsRow}>
-        {user.status === 'ACTIVE' && <Btn variant="danger" size="sm" onPress={() => setShowBlock(true)}>Suspender</Btn>}
-        {(user.status === 'SUSPENDED' || user.status === 'BLOCKED') && <Btn variant="primary" size="sm">Reactivar</Btn>}
-        <Btn variant="secondary" size="sm">Agregar nota</Btn>
+        <Btn variant="secondary" size="sm" onPress={() => setShowEdit(true)}>Editar</Btn>
+        {emp.status === 'ACTIVE' && <Btn variant="danger" size="sm" onPress={() => setShowBlock(true)}>Suspender</Btn>}
+        {emp.status !== 'ACTIVE' && <Btn variant="primary" size="sm" onPress={() => doStatus('ACTIVE')}>Reactivar</Btn>}
       </View>
 
-      <Tabs tabs={['Resumen', 'Reservas', 'Penalizaciones', 'Actividad', 'Notas internas']} active={tab} onChange={setTab} />
-
-      {tab === 'Resumen' && (
-        <View style={{ gap: 12 }}>
-          <View style={u_.statGrid}>
-            <View style={[u_.statBox, { backgroundColor: alpha(colors.blue, 6), borderColor: alpha(colors.blue, 20) }]}>
-              <Text style={[u_.statCount, { color: colors.blue }]}>{user.reservas}</Text>
-              <Text style={u_.statLabel}>Reservas</Text>
-            </View>
-            <View style={[u_.statBox, { backgroundColor: alpha(user.noShows > 3 ? colors.red : colors.amber, 6), borderColor: alpha(user.noShows > 3 ? colors.red : colors.amber, 20) }]}>
-              <Text style={[u_.statCount, { color: user.noShows > 3 ? colors.red : colors.amber }]}>{user.noShows}</Text>
-              <Text style={u_.statLabel}>No-shows</Text>
-            </View>
-            <View style={[u_.statBox, { backgroundColor: alpha(user.penalties > 0 ? colors.amber : colors.emerald, 6), borderColor: alpha(user.penalties > 0 ? colors.amber : colors.emerald, 20) }]}>
-              <Text style={[u_.statCount, { color: user.penalties > 0 ? colors.amber : colors.emerald }]}>{user.penalties}</Text>
-              <Text style={u_.statLabel}>Penalizaciones</Text>
-            </View>
-            <View style={[u_.statBox, { backgroundColor: alpha(colors.accent, 6), borderColor: alpha(colors.accent, 20) }]}>
-              <Text style={[u_.statCount, { color: colors.accent }]}>{user.vehicles.length}</Text>
-              <Text style={u_.statLabel}>Vehículos</Text>
-            </View>
-          </View>
-
-          {user.noShows >= 3 && (
-            <View style={u_.warningBanner}>
-              <Feather name="alert-triangle" size={13} color={colors.amber} />
-              <Text style={u_.warningText}>Usuario con {user.noShows} no-shows registrados. Revisar comportamiento.</Text>
-            </View>
-          )}
-
-          <Card style={{ padding: 16 }}>
-            <Text style={u_.sectionLabel}>Datos del usuario</Text>
-            <View style={u_.fieldsWrap}>
-              <DetailField label="Nombre completo" value={user.name} />
-              <DetailField label="Email" value={user.email} />
-              <DetailField label="Teléfono" value={user.phone} />
-              <DetailField label="Fecha de registro" value={user.createdAt} />
-            </View>
-            <Text style={[u_.sectionLabel, { marginTop: 8 }]}>Vehículos registrados</Text>
-            <View style={{ gap: 8 }}>
-              {user.vehicles.map(v => (
-                <View key={v.plate} style={u_.vehicleRow}>
-                  <Feather name="truck" size={15} color={colors.mutedForeground} />
-                  <View>
-                    <MonoId value={v.plate} />
-                    <Text style={u_.metaText}>{v.brand} {v.model} · {v.type}</Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </Card>
+      <Card style={{ padding: 16 }}>
+        <Text style={u_.sectionLabel}>Datos del empleado</Text>
+        <View style={u_.fieldsWrap}>
+          <DetailField label="Nombre" value={emp.firstName} />
+          <DetailField label="Apellido" value={emp.lastName} />
+          <DetailField label="Rol" value={roleLabel[emp.role] ?? emp.role} />
+          <DetailField label="Estacionamientos" value={parkingsLabel(emp)} />
+          <DetailField label="Email" value={emp.email} />
+          <DetailField label="Teléfono" value={emp.phone ?? '—'} />
+          <DetailField label="Alta" value={emp.createdAt} />
         </View>
-      )}
+      </Card>
 
-      {tab === 'Reservas' && (
-        <Card>
-          {reservationsState.status === 'loading' && <LoadingBlock />}
-          {reservationsState.status === 'error' && <ErrorBlock message={reservationsState.error} onRetry={reservationsState.reload} />}
-          {reservationsState.status === 'success' && (recentReservations.length === 0 ? (
-            <EmptyState icon="calendar" title="Sin reservas" message="Este usuario todavía no hizo reservas." />
-          ) : recentReservations.map(r => (
-            <ListRow
-              key={r.id}
-              title={<View style={u_.rowTitleWrap}><Text style={u_.rowTitle}>{r.id}</Text><Badge status={r.status} /></View>}
-              subtitle={`${r.parking} · ${r.entradaPrevista.split(' ')[0]}`}
-              trailing={<Text style={u_.amountText}>${r.price.toLocaleString()}</Text>}
-            />
-          )))}
-        </Card>
-      )}
-
-      {tab !== 'Resumen' && tab !== 'Reservas' && (
-        <Card style={{ padding: 40, alignItems: 'center' }}><Text style={u_.metaText}>Vista {tab} disponible próximamente</Text></Card>
-      )}
+      <EmployeeFormModal
+        visible={showEdit}
+        employee={emp}
+        onClose={() => setShowEdit(false)}
+        onSaved={() => { setShowEdit(false); state.reload() }}
+      />
 
       <ActionModal visible={showBlock} onClose={() => setShowBlock(false)}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <View style={[u_.modalIcon, { backgroundColor: alpha(colors.red, 15) }]}><Feather name="alert-triangle" size={16} color={colors.red} /></View>
-          <View>
-            <Text style={u_.modalTitle}>Suspender usuario</Text>
-            <Text style={u_.metaText}>{user.name} · {user.email}</Text>
-          </View>
-        </View>
-        <Text style={u_.fieldLabelBlock}>Motivo *</Text>
+        <Text style={u_.modalTitle}>Suspender empleado</Text>
+        <Text style={u_.metaText}>{emp.name} · {parkingsLabel(emp)}</Text>
+        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Motivo *</Text>
         <Select value={blockReason} onChange={setBlockReason} options={blockReasons} />
         <View style={u_.modalActions}>
           <Btn variant="secondary" onPress={() => setShowBlock(false)}>Cancelar</Btn>
-          <Btn variant="danger" disabled={!blockReason} onPress={() => setShowBlock(false)}>Confirmar suspensión</Btn>
+          <Btn variant="danger" disabled={!blockReason} onPress={() => doStatus('SUSPENDED')}>Confirmar</Btn>
         </View>
       </ActionModal>
     </Screen>
   )
 }
 
+// ── Create / edit employee ─────────────────────────────────────────────────────
+
+const emptyForm = { firstName: '', lastName: '', email: '', password: '', role: 'ATTENDANT' }
+
+function EmployeeFormModal({ visible, employee, onClose, onSaved }: {
+  visible: boolean
+  employee?: AdminEmployee
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const { principal } = useAuth()
+  const editing = !!employee
+  const [form, setForm] = useState(emptyForm)
+  const [parkingIds, setParkingIds] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Only parkings the caller personally owns can be assigned (the backend
+  // enforces the same intersection).
+  const parkingsQ = useAsync(() => parkingsApi.list(), [])
+  const myParkings =
+    parkingsQ.status === 'success' ? parkingsQ.data.filter(p => p.ownerId === principal.id) : []
+
+  useEffect(() => {
+    if (!visible) return
+    setError(null)
+    if (employee) {
+      setForm({ firstName: employee.firstName, lastName: employee.lastName, email: employee.email, password: '', role: employee.role })
+      setParkingIds(employee.parkingIds)
+    } else {
+      setForm(emptyForm)
+      setParkingIds([])
+    }
+  }, [visible, employee])
+
+  const set = (k: keyof typeof emptyForm) => (v: string) => setForm(p => ({ ...p, [k]: v }))
+  const toggleParking = (id: string) =>
+    setParkingIds(ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]))
+
+  const valid =
+    form.firstName.trim().length >= 2 &&
+    form.lastName.trim().length >= 2 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) &&
+    (editing ? form.password === '' || form.password.length >= 6 : form.password.length >= 6) &&
+    parkingIds.length > 0
+
+  const submit = async () => {
+    if (!valid) return
+    setBusy(true)
+    setError(null)
+    try {
+      const base = {
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim().toLowerCase(),
+        role: form.role as EmployeePayload['role'],
+        parkingIds,
+      }
+      if (editing) {
+        await usersApi.update(employee!.id, form.password ? { ...base, password: form.password } : base)
+      } else {
+        await usersApi.create({ ...base, password: form.password })
+      }
+      onSaved()
+    } catch (e) {
+      setError(describeError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <ActionModal visible={visible} onClose={onClose}>
+      <Text style={u_.modalTitle}>{editing ? 'Editar empleado' : 'Nuevo empleado'}</Text>
+      {editing && <Text style={u_.metaText}>{employee!.email}</Text>}
+
+      <ScrollView style={{ maxHeight: 400, marginTop: 8 }} keyboardShouldPersistTaps="handled">
+        <Text style={u_.fieldLabelBlock}>Nombre *</Text>
+        <Input placeholder="Juan" value={form.firstName} onChangeText={set('firstName')} maxLength={60} />
+        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Apellido *</Text>
+        <Input placeholder="Pérez" value={form.lastName} onChangeText={set('lastName')} maxLength={60} />
+        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Email *</Text>
+        <Input placeholder="juan.perez@parkapp.com" value={form.email} onChangeText={set('email')} autoCapitalize="none" maxLength={120} />
+        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>
+          Contraseña {editing ? '(dejar vacío para no cambiar)' : '*'}
+        </Text>
+        <Input placeholder="Mínimo 6 caracteres" value={form.password} onChangeText={set('password')} autoCapitalize="none" secureTextEntry maxLength={64} />
+        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Rol</Text>
+        <Select value={form.role} onChange={set('role')} options={roleOptions} />
+
+        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Estacionamientos autorizados *</Text>
+        {parkingsQ.status === 'loading' && <Text style={u_.metaText}>Cargando…</Text>}
+        {myParkings.length === 0 && parkingsQ.status === 'success' && (
+          <Text style={u_.metaText}>No tenés estacionamientos para asignar.</Text>
+        )}
+        {myParkings.map(pk => {
+          const on = parkingIds.includes(pk.id)
+          return (
+            <Pressable key={pk.id} onPress={() => toggleParking(pk.id)} style={u_.checkRow}>
+              <Feather name={on ? 'check-square' : 'square'} size={18} color={on ? colors.primary : colors.mutedForeground} />
+              <Text style={u_.checkLabel}>{pk.name}</Text>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+
+      {error && <Text style={[u_.fieldLabelBlock, { color: colors.red, marginTop: 8 }]}>{error}</Text>}
+
+      <View style={u_.modalActions}>
+        <Btn variant="secondary" onPress={onClose}>Cancelar</Btn>
+        <Btn variant="primary" disabled={!valid || busy} onPress={submit}>
+          {busy ? 'Guardando…' : editing ? 'Guardar' : 'Crear empleado'}
+        </Btn>
+      </View>
+    </ActionModal>
+  )
+}
+
 const u_ = StyleSheet.create({
   filters: { flexDirection: 'row', gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  parkingFilterRow: { paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   rowTitle: { fontSize: 14, fontWeight: '600', color: colors.foreground },
-  amountText: { fontSize: 13, fontFamily: 'monospace', color: colors.foreground },
 
   headerRow: { flexDirection: 'row', gap: 12, marginBottom: 14 },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: alpha(colors.primary, 20), alignItems: 'center', justifyContent: 'center' },
@@ -201,20 +299,12 @@ const u_ = StyleSheet.create({
   metaText: { fontSize: 12, color: colors.mutedForeground },
   actionsRow: { flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' },
 
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  statBox: { flexGrow: 1, flexBasis: '47%', padding: 14, borderRadius: 8, borderWidth: 1 },
-  statCount: { fontSize: 20, fontWeight: '700' },
-  statLabel: { fontSize: 11, color: colors.mutedForeground, marginTop: 2 },
-
-  warningBanner: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: alpha(colors.amber, 25), backgroundColor: alpha(colors.amber, 6) },
-  warningText: { flex: 1, fontSize: 12, color: colors.amber },
-
   sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 },
   fieldsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  vehicleRow: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 10, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: alpha(colors.muted, 60) },
 
-  modalIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   modalTitle: { fontSize: 14, fontWeight: '700', color: colors.foreground },
   fieldLabelBlock: { fontSize: 11, color: colors.mutedForeground, marginBottom: 6 },
   modalActions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 16 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  checkLabel: { fontSize: 13, color: colors.foreground },
 })

@@ -11,7 +11,6 @@ export interface AdminReservation {
   salidaReal: string | null
   status: string
   price: number
-  commission: number
 }
 
 export interface ReservationTimelineEvent {
@@ -25,9 +24,13 @@ export interface AdminReservationDetail extends AdminReservation {
 }
 
 export const reservationsApi = {
-  list: (params?: { search?: string; status?: string }) =>
+  list: (params?: { search?: string; status?: string; parkingId?: string }) =>
     apiClient.get<AdminReservation[]>('/admin/reservations', params),
 
   getById: (id: string) =>
     apiClient.get<AdminReservationDetail>(`/admin/reservations/${encodeURIComponent(id)}`),
+
+  /** PENDING -> CONFIRMED. Allowed for employees / owners on their parkings. */
+  approve: (id: string) =>
+    apiClient.patch<AdminReservation>(`/admin/reservations/${encodeURIComponent(id)}/approve`, {}),
 }

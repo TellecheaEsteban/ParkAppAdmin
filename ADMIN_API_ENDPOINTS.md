@@ -23,8 +23,11 @@ Conventions:
   `"2026-08-14 14:00"` and `"2026-08-14"` forms.
 - Money fields are plain numbers (ARS); the app formats for display.
 - `search` / `status` query params on list endpoints are optional filters.
-- No authentication yet. When added, the app will send
-  `Authorization: Bearer <token>` and needs a login screen + `/admin/auth/*`.
+- Auth: the app sends `Authorization: Bearer <token>` on every call. Backend
+  `AUTH_MODE=dev` (default) treats the token as base64(`dev:<email>`) issued by
+  `POST /admin/auth/login`; `AUTH_MODE=auth0` will validate a real Auth0 access
+  token (same header, same `/admin/auth/me` contract). Every non-auth endpoint
+  requires a resolvable identity.
 
 The response shape of each endpoint is the corresponding TypeScript interface in
 `src/api/admin.<domain>.api.ts`. Canonical example payloads are the JSON files in
@@ -32,12 +35,59 @@ The response shape of each endpoint is the corresponding TypeScript interface in
 
 ---
 
+## Auth — `src/api/admin.auth.api.ts`
+
+| Method | Path | Body | Response | Notes |
+|---|---|---|---|---|
+| POST | `/admin/auth/login` | `{ email, password? }` | `{ token, principal }` | dev mode; admins by email, **employees require `password`** (401 on mismatch) |
+| GET | `/admin/auth/me` | — | `Principal` | resolves the bearer token |
+| GET | `/admin/auth/dev/admins` | — | `Principal[]` | dev mode only; the login screen's quick-pick list (admins only) |
+
+`Principal = { kind: "admin"|"employee", id, name, email, scope, parkingIds? }`.
+There is no role/tier on admin accounts and no "sees everything" principal —
+`scope` is `"own"` (every admin, always — full access to their own parkings'
+features) or `"employee"`: `parkingIds` are the parkings they're authorised
+for, and they can only reach `/admin/auth/me` and `/admin/reservations*`
+(everything else → 403). The app resolves a `Principal` once at startup via
+`useAuth()` and shows employees a stripped shell (Reservas only).
+
+### Scoping
+
+Every list is automatically restricted to rows tied to the caller's own
+parkings — no extra params needed. This covers: `parkings`, `dashboard/*`,
+`reservations`, `penalties` (responsible **or** beneficiary parking),
+`settlements`, `incidents`, `reports/*` (`funnel`/`retention` always come back
+empty — they can't be sliced per parking; `general`/`ranking` recompute live
+from the caller's own parkings).
+Detail-by-id 404s when out of scope. `?parkingId=<id>` narrows any of these to
+one parking (still confined to parkings the caller owns).
+
+Not yet scoped: most write endpoints (e.g. incident notes/resolve, penalty
+waive/pay) — pre-existing gap, unrelated to the scope model above.
+
+### People: employees vs drivers
+
+Two distinct actors:
+
+- **Employee** (`/admin/users`, `AdminEmployee`) — parking staff. Works at **one
+  or more parkings** (`parkings` / `parkingIds` arrays), `role` is `MANAGER` |
+  `ATTENDANT`. This is the "Empleados" screen. Every admin only sees employees
+  at parkings they **personally own** (`owner_admin_id`); each row's `parkings`
+  is likewise filtered to those. An admin who owns no parkings sees an empty
+  list.
+- **Driver** — the customer on a reservation (comes from the driver app). No
+  screen of its own; surfaces only as a name string (`reservation.user`,
+  `incident.user`, `penalty.responsible/beneficiary`).
+
 ## Dashboard — `src/api/admin.dashboard.api.ts`
 
 | Method | Path | Response | Notes |
 |---|---|---|---|
-| GET | `/admin/dashboard/executive` | `ExecutiveDashboard` | KPI tiles + curated charts + alerts |
+| GET | `/admin/dashboard/executive` | `ExecutiveDashboard` | KPI tiles, live |
 | GET | `/admin/dashboard/operational` | `OperationalDashboard` | live ops snapshot |
+
+Both carry `scope: "own"` and are always restricted to the caller's own
+parkings — there's no platform-wide view.
 
 ## Parkings — `src/api/admin.parkings.api.ts`
 
@@ -45,27 +95,74 @@ The response shape of each endpoint is the corresponding TypeScript interface in
 |---|---|---|---|
 | GET | `/admin/parkings` | — (`?search&status`) | `AdminParking[]` |
 | POST | `/admin/parkings` | `CreateParkingPayload` | `AdminParking` |
-| GET | `/admin/parkings/:id` | — | `AdminParkingDetail` (adds `commissionHistory`) |
+| GET | `/admin/parkings/:id` | — | `AdminParking` |
 | PATCH | `/admin/parkings/:id/status` | `{ status, reason? }` | `AdminParking` |
-| PATCH | `/admin/parkings/:id/commission` | `{ commission, reason }` | `AdminParking` |
+| PATCH | `/admin/parkings/:id/location` | `{ location: GeoJSON Point }` | `AdminParking` |
+| DELETE | `/admin/parkings/:id` | — | `{ ok: true, pending: true, id }` |
 
-## Users — `src/api/admin.users.api.ts`
+`DELETE` currently **does not remove anything** — it only records a
+`PARKING_DELETE_REQUESTED` audit entry and the app shows a "will be deleted
+shortly" popup. The real hard-cascade delete (reservations + events, incidents +
+notes, penalties, settlements + adjustments, services, employees) is commented
+out in `parkings.service.ts` — re-enable there. An admin may only target their
+own parking (403 else, 404 on `GET/:id`).
+
+`POST` validation (enforced server-side, mirrored in the app form): `name`
+2–80 chars, `city` 2–60, `address` 5–120, `capacity` integer 1–99999,
+`marketplaceCapacity` integer 0–`capacity`, and **`location` is required** — a
+GeoJSON Point `{ "type": "Point", "coordinates":
+[lng, lat] }` (lng ∈ [-180,180], lat ∈ [-90,90]). `AdminParking` echoes
+`location` (or `null` for rows created before this field). `PATCH /:id/location`
+moves it; an admin may only move their own parking's (403 otherwise).
+
+`AdminParking.marketplaceReserved` = count of that parking's reservations
+currently `status: "ACTIVE"` (checked-in / in progress right now) — paired
+with `marketplaceCapacity` for the "5 de 70" occupancy figure in the list.
+New parkings start `PENDING_APPROVAL`. **Approval is handled outside this
+platform** — `PATCH /:id/status` only ever toggles `ACTIVE`↔`SUSPENDED` on an
+already-approved parking, for its owner; any other transition (approve,
+reject, …) → 403.
+
+Ownership: a parking is **always registered to the admin who created it** — the
+`owner` is taken from the authenticated caller, never sent in the payload
+(`CreateParkingPayload` has no `ownerId`). `AdminParking` echoes
+`ownerId` / `ownerName` (`null` only for legacy rows). Every admin is
+automatically scoped to their own parkings — there is no cross-admin listing
+and no reassignment endpoint; existing rows are back-filled directly in the DB.
+
+## Users (parking employees) — `src/api/admin.users.api.ts`
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/admin/users` | — (`?search&status`) | `AdminUser[]` |
-| GET | `/admin/users/:id` | — | `AdminUser` |
-| GET | `/admin/users/:id/reservations` | — | `AdminUserReservation[]` |
-| PATCH | `/admin/users/:id/status` | `{ status, reason? }` | `AdminUser` |
+| GET | `/admin/users` | — (`?search&status&parkingId`) | `AdminEmployee[]` |
+| POST | `/admin/users` | `EmployeePayload` | `AdminEmployee` |
+| GET | `/admin/users/:id` | — | `AdminEmployee` |
+| PATCH | `/admin/users/:id` | `Partial<EmployeePayload>` | `AdminEmployee` |
+| PATCH | `/admin/users/:id/status` | `{ status, reason? }` | `AdminEmployee` |
+
+`AdminEmployee = { id, firstName, lastName, name, email, phone, role:
+"MANAGER"|"ATTENDANT", status, parkings: string[], parkingIds: string[], createdAt }`
+(no password). `EmployeePayload = { firstName, lastName, email, password, role,
+parkingIds }` — `password` required on `POST`, omit on `PATCH` to keep it.
+Scoped to the caller's **owned** parkings: the list, and `parkings`/
+`parkingIds` on every row, only include parkings the caller owns. On
+create/edit, `parkingIds` is intersected with the caller's owned set — you
+can't assign a parking you don't own, and edits preserve other owners'
+assignments. `?parkingId` narrows the list to one.
 
 ## Reservations — `src/api/admin.reservations.api.ts`
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/admin/reservations` (`?search&status`) | `AdminReservation[]` |
+| GET | `/admin/reservations` (`?search&status&parkingId`) | `AdminReservation[]` |
 | GET | `/admin/reservations/:id` | `AdminReservationDetail` (adds `timeline`) |
+| PATCH | `/admin/reservations/:id/approve` | `AdminReservation` |
 
-`:id` is the display code (`#82731`); the app sends it URL-encoded.
+`:id` is the display code (`#82731`); the app sends it URL-encoded. `approve`
+moves a `PENDING` reservation to `CONFIRMED` (400 if not pending); allowed for
+**employees and admins** on parkings they're authorised for; 404 when the
+reservation's parking is out of scope. This is the only reservations write, and
+the only endpoint (besides `auth/me`) an `employee` principal may use.
 
 ## Incidents — `src/api/admin.incidents.api.ts`
 
@@ -86,13 +183,6 @@ The response shape of each endpoint is the corresponding TypeScript interface in
 | PATCH | `/admin/penalties/:id/waive` | `{ reason }` | `AdminPenalty` |
 | PATCH | `/admin/penalties/:id/pay` | `{}` | `AdminPenalty` |
 
-## Commissions — `src/api/admin.commissions.api.ts`
-
-| Method | Path | Body | Response |
-|---|---|---|---|
-| GET | `/admin/commissions/summary` | — | `CommissionSummary` |
-| PATCH | `/admin/commissions/default` | `{ amount, reason }` | `CommissionSummary` |
-
 ## Settlements — `src/api/admin.settlements.api.ts`
 
 | Method | Path | Body | Response |
@@ -110,21 +200,3 @@ The response shape of each endpoint is the corresponding TypeScript interface in
 | GET | `/admin/reports/retention` | `RetentionReport` |
 | GET | `/admin/reports/ranking` | `RankingEntry[]` |
 
-## Audit — `src/api/admin.audit.api.ts`
-
-| Method | Path | Response |
-|---|---|---|
-| GET | `/admin/audit/log` (`?search&action`) | `AuditLogEntry[]` |
-| GET | `/admin/audit/summary` | `AuditSummary` |
-
-## Configuration — `src/api/admin.configuration.api.ts`
-
-| Method | Path | Body | Response |
-|---|---|---|---|
-| GET | `/admin/configuration/general` | — | `GeneralConfig` |
-| PATCH | `/admin/configuration/general` | `Partial<GeneralConfig>` | `GeneralConfig` |
-| GET | `/admin/configuration/feature-flags` | — | `FeatureFlag[]` |
-| PATCH | `/admin/configuration/feature-flags/:key` | `{ enabled }` | `FeatureFlag` |
-| GET | `/admin/configuration/zones` | — | `Zone[]` |
-| GET | `/admin/configuration/services` | — | `CatalogItem[]` |
-| GET | `/admin/configuration/vehicle-types` | — | `CatalogItem[]` |

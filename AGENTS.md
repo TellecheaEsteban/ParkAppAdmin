@@ -1,52 +1,68 @@
 # ParkAppAdmin (React Native / Expo)
 
-Admin/back-office companion app for the ParkApp parking-reservation platform.
-Same technology stack as `ParkApp` (Expo + React Native + TypeScript), scaffolded
-the same way, but currently **setup only** — no design has been provided yet,
-so there are no screens, navigation, or theming beyond a placeholder `App.tsx`.
+Admin / back-office companion app for the ParkApp parking-reservation platform.
+Expo + React Native + TypeScript, same stack and conventions as `ParkApp`.
 
-## Status
-
-This is a bare project skeleton. Do not add screens, business logic, or UI
-components until a design is provided — see `App.tsx` for the current
-placeholder root.
+Backend: **ParkAppManager** (`../ParkAppManager`, NestJS + Prisma + Postgres).
+`ADMIN_API_ENDPOINTS.md` is the contract; `src/ApiRequest/*.json` are canonical
+example payloads (and the Manager seed source).
 
 ## Project Structure
 
-- `App.tsx` — placeholder root (`SafeAreaProvider` + a status message). Replace
-  with real navigation/theme providers once a design exists — see ParkApp's
-  `App.tsx`/`src/nav.tsx`/`src/theme.tsx` for the pattern this project is
-  expected to follow (in-memory screen-stack nav, no react-navigation;
-  dark/light `ThemeProvider`).
-- `index.ts` — Expo entry point, registers `App` as the root component.
-- `src/config/env.ts` — reads `EXPO_PUBLIC_API_URL` from `.env`. Every screen/
-  component must go through this instead of reading `process.env` directly.
-- `src/auth/session.ts` — access/refresh token storage via `expo-secure-store`
-  (encrypted, not AsyncStorage).
-- `src/api/client.ts` — centralized HTTP client (`apiClient.get/post/patch/delete`).
-  All backend calls should go through domain modules built on top of this
-  (e.g. `src/api/*.api.ts`, mirroring ParkApp's `src/api/auth.api.ts` etc.) —
-  no screen or component should call `fetch()` directly.
+- `App.tsx` — root: `SafeAreaProvider` → `AuthProvider` → `NavProvider` → `Root`.
+  `Root` shows `LoadingBlock` / `LoginScreen` / the app shell by auth status.
+  In-memory screen-stack nav (no react-navigation), a drawer, global search.
+- `src/nav.tsx` — `useNav()` screen stack. `src/theme.tsx` — `colors`/`alpha`.
+- `src/components.tsx` — shared UI (`Screen`, `Card`, `Btn`, `Input`, `Badge`,
+  `ListRow`, `ActionModal`, `LoadingBlock`, `ErrorBlock`, …). Named exports.
+- `src/screens/*` — one file per domain, `<Name>Screen` + `<Name>DetailScreen`.
+- `src/hooks/useAsync.ts` — the fetch-state hook every screen uses.
+- `src/config/env.ts` — the ONLY reader of `process.env`. Exposes `apiUrl`,
+  `authMode`, `devAdminEmail`, `mapProvider`, `maptilerApiKey`, `maptilerStyle`.
+- `src/api/client.ts` — centralized HTTP client; sends `Authorization: Bearer`.
+  No screen/component calls `fetch()` directly — go through `src/api/*.api.ts`.
+- `src/auth/` — see below. `src/maps/` — see Maps below.
 
-Not yet present, to be added alongside the design: `src/screens/`,
-`src/components.tsx`, `src/theme.tsx`, `src/nav.tsx`, `src/types/models.ts`,
-domain `*.api.ts` modules, and an `ADMIN_API_ENDPOINTS.md` contract doc
-(mirroring ParkApp's `API_ENDPOINTS.md`).
+## Auth
 
-## Relationship to ParkApp
+`useAuth()` (`src/auth/context.tsx`) exposes `{ status, principal, signIn,
+signOut }`; `principal` is `{ kind, id, name, email, scope, parkingIds? }`. No
+role/tier on admin accounts and no "sees everything" principal — `scope` is
+`"own"` (every admin, always — full access to their own parkings) or
+`"employee"` (a parking employee, restricted to `parkingIds` and the Reservas
+screen). Screens branch on `principal.scope`/`kind` and never touch tokens.
 
-- Same Expo SDK / React Native / TypeScript versions (see `package.json`).
-- Same env-driven API client pattern (`EXPO_PUBLIC_API_URL` → `apiClient` →
-  domain `*.api.ts` modules → screens via a fetch-state hook).
-- Same Docker-based dev workflow (see `docker/`).
-- Points at the same backend as ParkApp (admin-facing endpoints), not a
-  separate service — confirm the actual base URL/contract with whoever owns
-  the backend before wiring up real API calls.
+Behind it is a swappable `AuthProvider` (`src/auth/provider.ts`), chosen by
+`ENV.authMode`:
+- `dev` (`providers/dev.ts`) — `POST /admin/auth/login` with an email; auto
+  signs-in as `EXPO_PUBLIC_DEV_ADMIN_EMAIL` on launch (blank it for the login
+  screen). `providers/auth0.ts` is a documented stub for the eventual swap.
+- `session.ts` stores the token in `expo-secure-store` — same slot Auth0's
+  access token will use.
+
+Keep `EXPO_PUBLIC_AUTH_MODE` in sync with the Manager's `AUTH_MODE`.
+
+## Maps
+
+Ported from ParkApp's stack (`@maplibre/maplibre-react-native` v11 + MapTiler +
+`expo-location`), adapted to this app's dark-only static `colors`.
+- `src/config/mapConfig.ts` — provider config + `fetchThemedMapStyle` (strips the
+  MapTiler style to a minimal recolored layer set). `buildMapStyleUrl()` returns
+  `''` when `EXPO_PUBLIC_MAP_PROVIDER !== "maptiler"` or no key → the picker shows
+  a "not configured" state, never crashes.
+- `src/maps/ParkingLocationPicker.tsx` — the **only** map seam screens import.
+  Tap-to-place a pin (MapLibre v11 `<Marker>` has no drag). Handles
+  not-configured / style-error+retry / loading / tiles-loading as distinct
+  renders. `src/maps/geo.ts` = `GeoPoint` ↔ `Coords` converters.
+- A parking's `location` is a GeoJSON Point, **required** at creation
+  (`NewParkingModal`) and editable in `ParkingDetailScreen`'s "Ubicación" tab.
+- **Native build required**: `@maplibre/…` isn't in Expo Go. Use
+  `npx expo prebuild` + `npm run android` / `npm run ios` (not `npm start`).
 
 ## Code quality
 
-- Use double quotes for strings containing apostrophes, or escape them in
-  single-quoted strings.
-- Ensure JSX tags are closed and braces are balanced.
-- Export screen/components as named exports once they exist (matching
-  ParkApp's convention).
+- Double-quote strings containing apostrophes (or escape them).
+- Keep JSX tags closed and braces balanced.
+- Named exports for screens/components.
+- New backend calls: add to the right `src/api/*.api.ts` and to
+  `ADMIN_API_ENDPOINTS.md`.

@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons'
 import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, MonoId, ListRow, DetailField, EmptyState, LoadingBlock, ErrorBlock } from '../components'
 import { reservationsApi } from '../api/admin.reservations.api'
 import { useAsync } from '../hooks/useAsync'
+import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useNav } from '../nav'
 import { colors, alpha } from '../theme'
 
@@ -11,29 +12,47 @@ export function ReservationsScreen() {
   const { navigate } = useNav()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [approvingId, setApprovingId] = useState<string | null>(null)
+  const { parkingId, node: parkingFilter } = useParkingFilter()
 
-  const state = useAsync(() => reservationsApi.list(), [])
+  const state = useAsync(() => reservationsApi.list({ parkingId }), [parkingId])
 
   if (state.status === 'loading') return <Screen><SectionHeader title="Reservas" /><LoadingBlock /></Screen>
   if (state.status === 'error') return <Screen><SectionHeader title="Reservas" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
 
   const reservations = state.data
+  const pendingCount = reservations.filter(r => r.status === 'PENDING').length
   const filtered = reservations.filter(r =>
     (r.id.includes(search) || r.user.toLowerCase().includes(search.toLowerCase()) || r.parking.toLowerCase().includes(search.toLowerCase())) &&
     (!statusFilter || r.status === statusFilter),
   )
 
+  const approve = async (id: string) => {
+    setApprovingId(id)
+    try {
+      await reservationsApi.approve(id)
+      state.reload()
+    } finally {
+      setApprovingId(null)
+    }
+  }
+
   return (
     <Screen>
-      <SectionHeader title="Reservas" subtitle="Historial global de reservas de la plataforma" />
+      <SectionHeader
+        title="Reservas"
+        subtitle={pendingCount > 0 ? `${pendingCount} pendiente${pendingCount > 1 ? 's' : ''} de aprobación` : 'Historial de reservas'}
+      />
       <Card>
         <View style={r_.filters}>
           <Input placeholder="Buscar por ID, usuario o parking..." value={search} onChangeText={setSearch} style={{ flex: 1 }} />
           <Select value={statusFilter} onChange={setStatusFilter} options={[
-            { value: '', label: 'Todos' }, { value: 'ACTIVE', label: 'Activas' }, { value: 'COMPLETED', label: 'Completadas' },
+            { value: '', label: 'Todos' }, { value: 'PENDING', label: 'Pendientes' }, { value: 'CONFIRMED', label: 'Confirmadas' },
+            { value: 'ACTIVE', label: 'Activas' }, { value: 'COMPLETED', label: 'Completadas' },
             { value: 'CANCELLED', label: 'Canceladas' }, { value: 'NO_SHOW', label: 'No-show' }, { value: 'NOT_HONORED', label: 'No honradas' },
           ]} />
         </View>
+        {parkingFilter && <View style={r_.parkingFilterRow}>{parkingFilter}</View>}
         {filtered.length === 0 ? (
           <EmptyState icon="search" title="Sin resultados" />
         ) : filtered.map(res => (
@@ -42,7 +61,15 @@ export function ReservationsScreen() {
             onPress={() => navigate('reservation-detail', { id: res.id })}
             title={<View style={r_.rowTitleWrap}><MonoId value={res.id} /><Badge status={res.status} /></View>}
             subtitle={`${res.parking} · ${res.user} · ${res.vehicle}`}
-            trailing={<Text style={r_.priceText}>${res.price.toLocaleString()}</Text>}
+            trailing={
+              res.status === 'PENDING' ? (
+                <Btn variant="primary" size="sm" disabled={approvingId === res.id} onPress={() => approve(res.id)}>
+                  {approvingId === res.id ? '…' : 'Aprobar'}
+                </Btn>
+              ) : (
+                <Text style={r_.priceText}>${res.price.toLocaleString()}</Text>
+              )
+            }
           />
         ))}
       </Card>
@@ -52,6 +79,7 @@ export function ReservationsScreen() {
 
 export function ReservationDetailScreen() {
   const { params } = useNav()
+  const [approving, setApproving] = useState(false)
 
   const state = useAsync(() => reservationsApi.getById(params.id), [params.id])
 
@@ -60,7 +88,18 @@ export function ReservationDetailScreen() {
 
   const r = state.data
   const isProblematic = r.status === 'NOT_HONORED' || r.status === 'NO_SHOW'
+  const isPending = r.status === 'PENDING'
   const visibleTimeline = r.timeline ?? []
+
+  const approve = async () => {
+    setApproving(true)
+    try {
+      await reservationsApi.approve(r.id)
+      state.reload()
+    } finally {
+      setApproving(false)
+    }
+  }
 
   return (
     <Screen>
@@ -83,7 +122,22 @@ export function ReservationDetailScreen() {
         <Text style={r_.metaText}>{r.parking} · {r.user}</Text>
       </View>
 
+      {isPending && (
+        <View style={[r_.alertBanner, { backgroundColor: alpha(colors.amber, 8), borderColor: alpha(colors.amber, 30) }]}>
+          <Feather name="clock" size={16} color={colors.amber} />
+          <View style={{ flex: 1 }}>
+            <Text style={[r_.alertTitle, { color: colors.amber }]}>PENDIENTE DE APROBACIÓN</Text>
+            <Text style={r_.metaText}>Confirmá la reserva para garantizar el lugar al usuario.</Text>
+          </View>
+        </View>
+      )}
+
       <View style={r_.actionsRow}>
+        {isPending && (
+          <Btn variant="primary" size="sm" disabled={approving} onPress={approve}>
+            {approving ? 'Aprobando…' : 'Aprobar reserva'}
+          </Btn>
+        )}
         <Btn variant="secondary" size="sm">Agregar nota</Btn>
         {isProblematic && <Btn variant="primary" size="sm">Crear incidencia</Btn>}
       </View>
@@ -100,7 +154,6 @@ export function ReservationDetailScreen() {
           <DetailField label="Entrada real" value={r.entradaReal?.split(' ')[1] ?? '—'} />
           <DetailField label="Salida real" value={r.salidaReal?.split(' ')[1] ?? '—'} />
           <DetailField label="Precio" value={`$${r.price.toLocaleString()}`} />
-          <DetailField label="Comisión" value={`$${r.commission.toLocaleString()}`} />
         </View>
       </Card>
 
@@ -133,10 +186,6 @@ export function ReservationDetailScreen() {
           <Text style={r_.metaText}>Precio final</Text>
           <MonoId value={`$${r.price.toLocaleString()}`} />
         </View>
-        <View style={r_.priceRow}>
-          <Text style={r_.metaText}>Comisión plataforma</Text>
-          <Text style={[r_.priceText, { color: colors.blue, fontSize: 12 }]}>${r.commission.toLocaleString()}</Text>
-        </View>
       </Card>
     </Screen>
   )
@@ -144,6 +193,7 @@ export function ReservationDetailScreen() {
 
 const r_ = StyleSheet.create({
   filters: { flexDirection: 'row', gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  parkingFilterRow: { paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   priceText: { fontSize: 13, fontFamily: 'monospace', color: colors.foreground },
   metaText: { fontSize: 12, color: colors.mutedForeground },
