@@ -29,13 +29,16 @@ import {
   ErrorBlock,
 } from "../components";
 import { parkingsApi, AdminParking } from "../api/admin.parkings.api";
+import { ParkingReservationsTab, ParkingNotHonoredTab } from "./reservations";
+import { ParkingFinanceTab } from "./parkingFinance";
 import { ParkingLocationPicker, ParkingLocationPreview } from "../maps/ParkingLocationPicker";
 import { toGeoPoint, fromGeoPoint, sameCoords } from "../maps/geo";
 import type { Coords } from "../location/useUserLocation";
 import { useAsync } from "../hooks/useAsync";
+import { useOwnParkingsShape } from "../hooks/useOwnParkingsShape";
 import { useAuth } from "../auth/context";
 import { useNav } from "../nav";
-import { colors, alpha } from "../theme";
+import { colors, alpha, MONO } from "../theme";
 
 const statusOptions = [
   { value: "", label: "Todos los estados" },
@@ -94,15 +97,38 @@ export function ParkingsScreen() {
     suspended: parkings.filter((p) => p.status === "SUSPENDED").length,
   };
 
+  if (parkings.length === 0)
+    return (
+      <Screen>
+        <SectionHeader title="Estacionamientos" />
+        <Card>
+          <EmptyState
+            icon="map-pin"
+            title="Todavía no tenés estacionamientos"
+            message="Creá tu primer estacionamiento para empezar a gestionar reservas."
+            action={
+              <Btn variant="primary" onPress={() => setShowNew(true)}>
+                + Crear estacionamiento
+              </Btn>
+            }
+          />
+        </Card>
+        <NewParkingModal
+          visible={showNew}
+          onClose={() => setShowNew(false)}
+          onCreated={() => {
+            setShowNew(false);
+            state.reload();
+          }}
+        />
+      </Screen>
+    );
+
   return (
     <Screen>
       <SectionHeader
         title="Estacionamientos"
-        subtitle={
-          parkings.length === 0
-            ? "No hay estacionamientos registrados, agrega uno !"
-            : `${parkings.length} registrados en la plataforma`
-        }
+        subtitle={`${parkings.length} registrados en la plataforma`}
         actions={
           <Btn variant="primary" size="sm" onPress={() => setShowNew(true)}>
             + Nuevo
@@ -588,8 +614,18 @@ function NewParkingModal({
   );
 }
 
+// Occupancy-square color: green while there's plenty of time left, amber
+// once it's getting close, red at 10 minutes or less (includes overdue —
+// a negative minutesRemaining is just as urgent).
+function occupancySquareColor(minutesRemaining: number): string {
+  if (minutesRemaining > 30) return colors.emerald;
+  if (minutesRemaining > 10) return colors.amber;
+  return colors.red;
+}
+
 export function ParkingDetailScreen() {
-  const { params, back } = useNav();
+  const { params, back, navigate } = useNav();
+  const { principal } = useAuth();
   const [tab, setTab] = useState("Resumen");
   const [showSuspend, setShowSuspend] = useState(false);
   const [suspendReason, setSuspendReason] = useState("");
@@ -598,6 +634,11 @@ export function ParkingDetailScreen() {
   const [pin, setPin] = useState<Coords | null>(null);
   const [savingPin, setSavingPin] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [showNewParking, setShowNewParking] = useState(false);
+  // Only relevant to show the "add another parking" shortcut when this
+  // parking IS the single-parking home — a multi-parking owner already has
+  // "Estacionamientos" for that.
+  const parkingsShape = useOwnParkingsShape(principal.id);
 
   const state = useAsync(() => parkingsApi.getById(params.id), [params.id]);
 
@@ -621,6 +662,17 @@ export function ParkingDetailScreen() {
     );
 
   const parking = state.data;
+  const isSingleParkingHome = parkingsShape.shape?.kind === "single";
+  const occupancyCounts = parking.activeReservations.reduce(
+    (acc, r) => {
+      const color = occupancySquareColor(r.minutesRemaining);
+      if (color === colors.emerald) acc.green++;
+      else if (color === colors.amber) acc.amber++;
+      else acc.red++;
+      return acc;
+    },
+    { green: 0, amber: 0, red: 0 },
+  );
 
   const confirmSuspend = async () => {
     setBusy(true);
@@ -732,6 +784,15 @@ export function ParkingDetailScreen() {
         <Btn variant="danger" size="sm" onPress={() => setShowDelete(true)}>
           Eliminar
         </Btn>
+        {isSingleParkingHome && (
+          <Btn
+            variant="secondary"
+            size="sm"
+            onPress={() => setShowNewParking(true)}
+          >
+            + Agregar otro estacionamiento
+          </Btn>
+        )}
       </View>
 
       <Tabs
@@ -741,8 +802,6 @@ export function ParkingDetailScreen() {
           "Reservas",
           "Finanzas",
           "Penalizaciones",
-          "Configuración",
-          "Actividad",
         ]}
         active={tab}
         onChange={setTab}
@@ -754,10 +813,6 @@ export function ParkingDetailScreen() {
             <Text style={p_.sectionLabel}>Datos generales</Text>
             <View style={p_.fieldsWrap}>
               <DetailField label="Nombre comercial" value={parking.name} />
-              <DetailField
-                label="Propietario"
-                value={parking.ownerName ?? "Sin asignar"}
-              />
               <DetailField label="Ciudad" value={parking.city} />
               <DetailField label="Dirección" value={parking.address} />
               <DetailField label="Alta" value={parking.createdAt} />
@@ -786,6 +841,66 @@ export function ParkingDetailScreen() {
                 ))
               )}
             </View>
+          </Card>
+
+          <Card style={{ padding: 16 }}>
+            <Text style={p_.sectionLabel}>Ocupación en tiempo real</Text>
+            {parking.activeReservations.length === 0 ? (
+              <Text style={p_.metaText}>
+                No hay vehículos estacionados en este momento.
+              </Text>
+            ) : (
+              <>
+                <View style={p_.occupancyLegendRow}>
+                  <View style={p_.occupancyLegendItem}>
+                    <View
+                      style={[p_.occupancyCountBadge, { backgroundColor: colors.emerald }]}
+                    >
+                      <Text style={p_.occupancyCountText}>{occupancyCounts.green}</Text>
+                    </View>
+                    <Text style={p_.metaText}>Más de 30 min</Text>
+                  </View>
+                  <View style={p_.occupancyLegendItem}>
+                    <View
+                      style={[p_.occupancyCountBadge, { backgroundColor: colors.amber }]}
+                    >
+                      <Text style={p_.occupancyCountText}>{occupancyCounts.amber}</Text>
+                    </View>
+                    <Text style={p_.metaText}>10 a 30 min</Text>
+                  </View>
+                  <View style={p_.occupancyLegendItem}>
+                    <View
+                      style={[p_.occupancyCountBadge, { backgroundColor: colors.red }]}
+                    >
+                      <Text style={p_.occupancyCountText}>{occupancyCounts.red}</Text>
+                    </View>
+                    <Text style={p_.metaText}>10 min o menos</Text>
+                  </View>
+                </View>
+                <View style={p_.occupancyGrid}>
+                  {parking.activeReservations.map((r) => (
+                    <Pressable
+                      key={r.id}
+                      onPress={() =>
+                        navigate("reservation-detail", { id: r.id })
+                      }
+                      style={[
+                        p_.occupancySquare,
+                        { backgroundColor: occupancySquareColor(r.minutesRemaining) },
+                      ]}
+                    >
+                      <Text style={p_.occupancyPlate} numberOfLines={1}>
+                        {r.plate}
+                      </Text>
+                      <Text style={p_.occupancyCarLine} numberOfLines={1}>
+                        {[r.brand, r.model].filter(Boolean).join(" ") || "—"}
+                      </Text>
+                      <Text style={p_.occupancyMinutes}>{r.minutesRemaining}m</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
           </Card>
 
           {parking.score != null && (
@@ -846,9 +961,6 @@ export function ParkingDetailScreen() {
           <Card style={{ padding: 16, gap: 8 }}>
             <Text style={p_.sectionLabel}>Acciones</Text>
             <Btn variant="secondary" size="sm">
-              Modificar comisión
-            </Btn>
-            <Btn variant="secondary" size="sm">
               Agregar nota interna
             </Btn>
             <Btn variant="secondary" size="sm">
@@ -861,17 +973,18 @@ export function ParkingDetailScreen() {
         </View>
       )}
 
-      {tab === "Finanzas" && (
+      {tab === "Reservas" && (
         <View style={{ gap: 12 }}>
-          <Card style={{ padding: 16 }}>
-            <Text style={p_.statLabel}>Estado liquidación</Text>
-            <Text style={[p_.finValue, { color: colors.amber, fontSize: 16 }]}>
-              PENDIENTE
-            </Text>
-            <Text style={p_.metaText}>Período actual</Text>
-          </Card>
+          <ParkingReservationsTab parkingId={parking.id} />
         </View>
       )}
+
+      {tab === "Penalizaciones" && <ParkingNotHonoredTab parkingId={parking.id} />}
+
+      {tab === "Finanzas" && (
+        <ParkingFinanceTab parkingId={parking.id} />
+      )}
+
 
       {tab === "Ubicación" && (
         <View style={{ gap: 12 }}>
@@ -917,7 +1030,11 @@ export function ParkingDetailScreen() {
         </View>
       )}
 
-      {tab !== "Resumen" && tab !== "Finanzas" && tab !== "Ubicación" && (
+      {tab !== "Resumen" &&
+        tab !== "Reservas" &&
+        tab !== "Finanzas" &&
+        tab !== "Penalizaciones" &&
+        tab !== "Ubicación" && (
         <Card style={{ padding: 40, alignItems: "center" }}>
           <Text style={p_.metaText}>Vista {tab} disponible próximamente</Text>
         </Card>
@@ -1006,6 +1123,18 @@ export function ParkingDetailScreen() {
         onConfirm={setPin}
         onClose={() => setMapOpen(false)}
       />
+
+      <NewParkingModal
+        visible={showNewParking}
+        onClose={() => setShowNewParking(false)}
+        onCreated={() => {
+          setShowNewParking(false);
+          // Now that a 2nd parking exists, "Estacionamientos" is a real list
+          // — go there so it's immediately visible instead of staying on
+          // this one parking's page.
+          navigate("parkings");
+        }}
+      />
     </Screen>
   );
 }
@@ -1091,6 +1220,48 @@ const p_ = StyleSheet.create({
     paddingVertical: 4,
   },
   chipText: { fontSize: 11, color: colors.mutedForeground },
+
+  occupancyLegendRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 14,
+    marginBottom: 14,
+  },
+  occupancyLegendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  occupancyCountBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  occupancyCountText: { fontSize: 11, fontWeight: "800", color: colors.card },
+
+  occupancyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  occupancySquare: {
+    width: 104,
+    minHeight: 60,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    gap: 2,
+  },
+  occupancyPlate: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.card,
+    fontFamily: MONO,
+  },
+  occupancyCarLine: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: colors.card,
+    opacity: 0.85,
+  },
+  occupancyMinutes: { fontSize: 10, fontWeight: "700", color: colors.card, opacity: 0.7 },
 
   scoreBig: { fontSize: 32, fontWeight: "700" },
   scoreOf100: { fontSize: 14, color: colors.mutedForeground },

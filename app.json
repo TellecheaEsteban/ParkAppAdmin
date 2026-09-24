@@ -20,7 +20,8 @@
           "locationWhenInUsePermission": "ParkAppAdmin usa tu ubicación para centrar el mapa al ubicar un estacionamiento."
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      "expo-notifications"
     ]
   }
 }

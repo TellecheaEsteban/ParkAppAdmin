@@ -20,14 +20,16 @@ type NavCtx = {
   navigate: (s: Screen, p?: Params) => void
   back: () => void
   canBack: boolean
-  reset: (s: Screen) => void
+  reset: (s: Screen, p?: Params) => void
 }
 
 const Ctx = createContext<NavCtx>({} as NavCtx)
 
 export function NavProvider({ children }: { children: ReactNode }) {
+  // Default landing screen — overridden by Root()'s single-parking redirect
+  // when the caller owns exactly one parking (see useOwnParkingsShape).
   const [stack, setStack] = useState<Array<{ screen: Screen; params: Params }>>([
-    { screen: 'dashboard', params: {} },
+    { screen: 'parkings', params: {} },
   ])
 
   const navigate = (screen: Screen, params: Params = {}) =>
@@ -36,8 +38,8 @@ export function NavProvider({ children }: { children: ReactNode }) {
   const back = () =>
     setStack(s => (s.length > 1 ? s.slice(0, -1) : s))
 
-  const reset = (screen: Screen) =>
-    setStack([{ screen, params: {} }])
+  const reset = (screen: Screen, params: Params = {}) =>
+    setStack([{ screen, params }])
 
   const cur = stack[stack.length - 1]
 

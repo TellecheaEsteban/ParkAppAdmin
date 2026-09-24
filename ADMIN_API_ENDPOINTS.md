@@ -95,7 +95,7 @@ parkings — there's no platform-wide view.
 |---|---|---|---|
 | GET | `/admin/parkings` | — (`?search&status`) | `AdminParking[]` |
 | POST | `/admin/parkings` | `CreateParkingPayload` | `AdminParking` |
-| GET | `/admin/parkings/:id` | — | `AdminParking` |
+| GET | `/admin/parkings/:id` | — | `AdminParkingDetail` (adds `activeReservations`) |
 | PATCH | `/admin/parkings/:id/status` | `{ status, reason? }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/location` | `{ location: GeoJSON Point }` | `AdminParking` |
 | DELETE | `/admin/parkings/:id` | — | `{ ok: true, pending: true, id }` |
@@ -118,6 +118,13 @@ moves it; an admin may only move their own parking's (403 otherwise).
 `AdminParking.marketplaceReserved` = count of that parking's reservations
 currently `status: "ACTIVE"` (checked-in / in progress right now) — paired
 with `marketplaceCapacity` for the "5 de 70" occupancy figure in the list.
+`AdminParkingDetail.activeReservations` (detail only) = one entry per
+currently-`ACTIVE` reservation, `{ id, minutesRemaining, plate, brand, model }`
+(`brand`/`model` nullable — the vehicle catalog allows either) — soonest-to-leave
+first; `minutesRemaining` can go negative (overdue). Feeds the color-coded
+occupancy squares on the "Resumen" tab (green > 30 min, amber 10–30 min, red
+≤ 10 min including overdue), each showing the car's plate/brand/model; the
+legend above the grid shows a live count per color, not just a swatch.
 New parkings start `PENDING_APPROVAL`. **Approval is handled outside this
 platform** — `PATCH /:id/status` only ever toggles `ACTIVE`↔`SUSPENDED` on an
 already-approved parking, for its owner; any other transition (approve,
@@ -199,4 +206,35 @@ the only endpoint (besides `auth/me`) an `employee` principal may use.
 | GET | `/admin/reports/funnel` | `FunnelStage[]` |
 | GET | `/admin/reports/retention` | `RetentionReport` |
 | GET | `/admin/reports/ranking` | `RankingEntry[]` |
+
+## Notifications — `src/api/admin.notifications.api.ts`
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/admin/notifications/register-token` | `{ expoPushToken, platform }` | `{ ok: true }` |
+| DELETE | `/admin/notifications/register-token` | `{ expoPushToken }` | `{ ok: true }` |
+
+Registers/unregisters this device's Expo push token against the signed-in
+principal (admin or employee — `@EmployeeAllowed()`). Re-registering the same
+token upserts (no duplicates). Called automatically after sign-in by
+`useRegisterPushToken`; call `DELETE` on sign-out to stop receiving pushes on
+that device. When a new reservation is created, the parking's owner admin and
+every employee assigned to that parking with a registered token get a real
+Expo push notification ("Nueva reserva").
+
+## Driver booking (test/demo entry point — not part of the ParkAppAdmin contract)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/reservations` | `{ parkingId, driverEmail, driverName?, driverPhone?, vehiclePlate, vehicleBrand?, vehicleModel?, vehicleTypeId?, entradaPrevista, salidaPrevista, arrivalWindowMinutes? }` | minimal reservation summary |
+
+Unauthenticated, driver-identified-by-email only (no JWT, no password) — a
+deliberately minimal stand-in until ParkApp's real driver-auth + full
+`PENDING→CONFIRMED→ARRIVED→ACTIVE→COMPLETED` contract (see
+`../ParkApp/API_ENDPOINTS.md`) is built. `driverName`/`driverPhone` are only
+required the first time a given `driverEmail` books. Exists so reservation
+creation — and the push notification it triggers — can be exercised
+end-to-end today. Requires the target parking to be `ACTIVE` and to have
+`pricePerHour` configured; 400s if the requested window has no free
+`marketplaceCapacity`.
 

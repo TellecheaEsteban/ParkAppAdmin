@@ -1,31 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import { Feather } from '@expo/vector-icons'
-import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, MonoId, ListRow, DetailField, EmptyState, LoadingBlock, ErrorBlock } from '../components'
-import { reservationsApi } from '../api/admin.reservations.api'
+import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, Pagination, MonoId, ListRow, DetailField, EmptyState, LoadingBlock, ErrorBlock } from '../components'
+import { reservationsApi, AdminReservation } from '../api/admin.reservations.api'
 import { useAsync } from '../hooks/useAsync'
 import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useNav } from '../nav'
 import { colors, alpha } from '../theme'
 
-export function ReservationsScreen() {
-  const { navigate } = useNav()
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+/** Lowercase and strip accents so "sOfIA" matches "Sofía". */
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+
+/** Shared fetch + approve state for a (possibly parking-scoped) reservation list. */
+function useReservationsWithApprove(parkingId?: string) {
   const [approvingId, setApprovingId] = useState<string | null>(null)
-  const { parkingId, node: parkingFilter } = useParkingFilter()
-
   const state = useAsync(() => reservationsApi.list({ parkingId }), [parkingId])
-
-  if (state.status === 'loading') return <Screen><SectionHeader title="Reservas" /><LoadingBlock /></Screen>
-  if (state.status === 'error') return <Screen><SectionHeader title="Reservas" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
-
-  const reservations = state.data
-  const pendingCount = reservations.filter(r => r.status === 'PENDING').length
-  const filtered = reservations.filter(r =>
-    (r.id.includes(search) || r.user.toLowerCase().includes(search.toLowerCase()) || r.parking.toLowerCase().includes(search.toLowerCase())) &&
-    (!statusFilter || r.status === statusFilter),
-  )
 
   const approve = async (id: string) => {
     setApprovingId(id)
@@ -37,43 +26,154 @@ export function ReservationsScreen() {
     }
   }
 
+  return { ...state, approve, approvingId }
+}
+
+/**
+ * Filterable, paginated reservation list + inline approve — the reusable
+ * core shared by the top-level "Reservas" screen (all of the caller's
+ * parkings, with a picker) and the "Reservas" tab inside a single parking's
+ * detail (already scoped, no picker needed).
+ */
+export function ReservationsList({
+  reservations,
+  onApprove,
+  approvingId,
+  extraFilter,
+  showParkingInSubtitle = true,
+  lockedStatus,
+}: {
+  reservations: AdminReservation[]
+  onApprove: (id: string) => void
+  approvingId: string | null
+  /** Rendered above the results, e.g. the "todos / un parking" picker. */
+  extraFilter?: ReactNode
+  /** The parking-detail tab already has that context — omit repeating the
+   *  parking name in every row's subtitle there. */
+  showParkingInSubtitle?: boolean
+  /** Pre-filters to one status and hides the status picker. */
+  lockedStatus?: string
+}) {
+  const { navigate } = useNav()
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [pageSize, setPageSize] = useState(25)
+  const [page, setPage] = useState(1)
+
+  // Any filter (or a page-size change) invalidates the current page.
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter, pageSize])
+
+  const filtered = reservations.filter(r =>
+    (fold(r.user).includes(fold(search.trim())) || fold(r.vehicle).includes(fold(search.trim()))) &&
+    (lockedStatus ? r.status === lockedStatus : !statusFilter || r.status === statusFilter),
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
+  return (
+    <Card>
+      <View style={r_.filters}>
+        <Input placeholder="Buscar por nombre o patente..." value={search} onChangeText={setSearch} style={{ flex: 1 }} />
+        {!lockedStatus && <Select value={statusFilter} onChange={setStatusFilter} options={[
+          { value: '', label: 'Todos' }, { value: 'PENDING', label: 'Pendientes' }, { value: 'CONFIRMED', label: 'Confirmadas' },
+          { value: 'ACTIVE', label: 'Activas' }, { value: 'COMPLETED', label: 'Completadas' },
+          { value: 'CANCELLED', label: 'Canceladas' }, { value: 'NO_SHOW', label: 'No-show' }, { value: 'NOT_HONORED', label: 'No honradas' },
+        ]} />}
+      </View>
+      {extraFilter && <View style={r_.parkingFilterRow}>{extraFilter}</View>}
+      {filtered.length === 0 ? (
+        <EmptyState icon={lockedStatus ? "check-circle" : "search"} title={lockedStatus ? "Sin reservas no honradas" : "Sin resultados"} />
+      ) : paged.map(res => (
+        <ListRow
+          key={res.id}
+          onPress={() => navigate('reservation-detail', { id: res.id })}
+          title={<View style={r_.rowTitleWrap}><MonoId value={res.id} /><Badge status={res.status} /></View>}
+          subtitle={showParkingInSubtitle ? `${res.parking} · ${res.user} · ${res.vehicle}` : `${res.user} · ${res.vehicle}`}
+          trailing={
+            res.status === 'PENDING' ? (
+              // Approve only for now — a "Rechazar" action belongs right next to
+              // this once the backend supports a rejected/cancelled-by-admin
+              // status (owners and employees will both need it).
+              <Btn variant="primary" size="sm" disabled={approvingId === res.id} onPress={() => onApprove(res.id)}>
+                {approvingId === res.id ? '…' : 'Aprobar'}
+              </Btn>
+            ) : (
+              <Text style={r_.priceText}>${res.price.toLocaleString()}</Text>
+            )
+          }
+        />
+      ))}
+      {filtered.length > 0 && (
+        <Pagination page={safePage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={setPageSize} />
+      )}
+    </Card>
+  )
+}
+
+export function ReservationsScreen() {
+  const { parkingId, node: parkingFilter } = useParkingFilter()
+  const state = useReservationsWithApprove(parkingId)
+
+  if (state.status === 'loading') return <Screen><SectionHeader title="Reservas" /><LoadingBlock /></Screen>
+  if (state.status === 'error') return <Screen><SectionHeader title="Reservas" /><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
+
+  const pendingCount = state.data.filter(r => r.status === 'PENDING').length
+
   return (
     <Screen>
       <SectionHeader
         title="Reservas"
         subtitle={pendingCount > 0 ? `${pendingCount} pendiente${pendingCount > 1 ? 's' : ''} de aprobación` : 'Historial de reservas'}
       />
-      <Card>
-        <View style={r_.filters}>
-          <Input placeholder="Buscar por ID, usuario o parking..." value={search} onChangeText={setSearch} style={{ flex: 1 }} />
-          <Select value={statusFilter} onChange={setStatusFilter} options={[
-            { value: '', label: 'Todos' }, { value: 'PENDING', label: 'Pendientes' }, { value: 'CONFIRMED', label: 'Confirmadas' },
-            { value: 'ACTIVE', label: 'Activas' }, { value: 'COMPLETED', label: 'Completadas' },
-            { value: 'CANCELLED', label: 'Canceladas' }, { value: 'NO_SHOW', label: 'No-show' }, { value: 'NOT_HONORED', label: 'No honradas' },
-          ]} />
-        </View>
-        {parkingFilter && <View style={r_.parkingFilterRow}>{parkingFilter}</View>}
-        {filtered.length === 0 ? (
-          <EmptyState icon="search" title="Sin resultados" />
-        ) : filtered.map(res => (
-          <ListRow
-            key={res.id}
-            onPress={() => navigate('reservation-detail', { id: res.id })}
-            title={<View style={r_.rowTitleWrap}><MonoId value={res.id} /><Badge status={res.status} /></View>}
-            subtitle={`${res.parking} · ${res.user} · ${res.vehicle}`}
-            trailing={
-              res.status === 'PENDING' ? (
-                <Btn variant="primary" size="sm" disabled={approvingId === res.id} onPress={() => approve(res.id)}>
-                  {approvingId === res.id ? '…' : 'Aprobar'}
-                </Btn>
-              ) : (
-                <Text style={r_.priceText}>${res.price.toLocaleString()}</Text>
-              )
-            }
-          />
-        ))}
-      </Card>
+      <ReservationsList
+        reservations={state.data}
+        onApprove={state.approve}
+        approvingId={state.approvingId}
+        extraFilter={parkingFilter}
+      />
     </Screen>
+  )
+}
+
+/**
+ * The same list, already scoped to one parking (no "todos/uno" picker) —
+ * used as the "Reservas" tab inside `ParkingDetailScreen`.
+ */
+export function ParkingReservationsTab({ parkingId }: { parkingId: string }) {
+  const state = useReservationsWithApprove(parkingId)
+
+  if (state.status === 'loading') return <LoadingBlock />
+  if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
+
+  return (
+    <ReservationsList
+      reservations={state.data}
+      onApprove={state.approve}
+      approvingId={state.approvingId}
+      showParkingInSubtitle={false}
+    />
+  )
+}
+
+/** "Penalizaciones" tab of a parking: its reservations that were not honored. */
+export function ParkingNotHonoredTab({ parkingId }: { parkingId: string }) {
+  const state = useReservationsWithApprove(parkingId)
+
+  if (state.status === 'loading') return <LoadingBlock />
+  if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
+
+  return (
+    <ReservationsList
+      reservations={state.data}
+      onApprove={state.approve}
+      approvingId={state.approvingId}
+      showParkingInSubtitle={false}
+      lockedStatus="NOT_HONORED"
+    />
   )
 }
 

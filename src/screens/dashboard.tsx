@@ -107,7 +107,7 @@ export function DashboardScreen() {
 
   return (
     <Screen>
-      <SectionHeader title="Dashboard" subtitle="Tus estacionamientos" />
+      <SectionHeader title="Métricas" subtitle="Tus estacionamientos" />
       {parkingFilter && <View style={{ marginBottom: 12 }}>{parkingFilter}</View>}
       <Tabs tabs={['Ejecutivo', 'Operacional']} active={tab} onChange={setTab} />
       {state.status === 'loading' && <LoadingBlock />}

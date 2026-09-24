@@ -1,16 +1,19 @@
-import { useState } from 'react'
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView, TextInput } from 'react-native'
+import { useEffect, useState } from 'react'
+import { View, Text, Pressable, StyleSheet, Modal, ScrollView } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons'
+import * as Notifications from 'expo-notifications'
 
 import { NavProvider, useNav, type Screen } from './src/nav'
 import { AuthProvider, useAuthOptional } from './src/auth/context'
 import { initialsOf } from './src/auth/principal'
+import { useOwnParkingsShape, type OwnParkingsShape } from './src/hooks/useOwnParkingsShape'
+import { useRegisterPushToken } from './src/hooks/useRegisterPushToken'
 import { LoginScreen } from './src/screens/login'
 import { ProfileScreen } from './src/screens/profile'
 import { colors, alpha, MONO } from './src/theme'
-import { MonoId, LoadingBlock } from './src/components'
+import { MonoId, LoadingBlock, EmptyState } from './src/components'
 
 import { DashboardScreen } from './src/screens/dashboard'
 import { ParkingsScreen, ParkingDetailScreen } from './src/screens/parkings'
@@ -21,10 +24,27 @@ import { PenaltiesScreen, PenaltyDetailScreen } from './src/screens/penalties'
 import { SettlementsScreen, SettlementDetailScreen } from './src/screens/settlements'
 import { ReportsScreen } from './src/screens/reports'
 
-type NavGroup = { id: Screen; label: string; icon: keyof typeof Feather.glyphMap; badge?: number; detail?: Screen }
+// Shows a push while the app is foregrounded too (default RN/iOS behavior is
+// to swallow it silently otherwise).
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+})
+
+type NavGroup = {
+  id: Screen; label: string; icon: keyof typeof Feather.glyphMap; badge?: number
+  detail?: Screen
+  /** Extra params to navigate with — e.g. the one parking's id when this
+   *  item points straight at `parking-detail`. */
+  params?: Record<string, unknown>
+}
 
 const navItems: NavGroup[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'grid' },
+  { id: 'dashboard', label: 'Métricas', icon: 'grid' },
   { id: 'parkings', label: 'Estacionamientos', icon: 'square', badge: 2, detail: 'parking-detail' },
   { id: 'users', label: 'Empleados', icon: 'users', detail: 'user-detail' },
   { id: 'reservations', label: 'Reservas', icon: 'calendar', detail: 'reservation-detail' },
@@ -34,8 +54,26 @@ const navItems: NavGroup[] = [
   { id: 'reports', label: 'Reportes', icon: 'bar-chart-2' },
 ]
 
+/**
+ * For a single-parking owner, Dashboard/Estacionamientos/Reservas collapse
+ * into one item pointing straight at that parking's own detail — there's
+ * nothing to list or aggregate when there's only one. Everyone else
+ * (0 or 2+ parkings) keeps the full `navItems` above unchanged.
+ */
+function navItemsFor(shape: OwnParkingsShape | null): NavGroup[] {
+  if (shape?.kind !== 'single') return navItems
+  return [
+    { id: 'parking-detail', label: 'Mi Estacionamiento', icon: 'square', params: { id: shape.parking.id } },
+    { id: 'users', label: 'Empleados', icon: 'users', detail: 'user-detail' },
+    { id: 'incidents', label: 'Incidencias', icon: 'alert-circle', badge: 2, detail: 'incident-detail' },
+    { id: 'penalties', label: 'Penalizaciones', icon: 'alert-triangle', detail: 'penalty-detail' },
+    { id: 'settlements', label: 'Liquidaciones', icon: 'file-text', badge: 2, detail: 'settlement-detail' },
+    { id: 'reports', label: 'Reportes', icon: 'bar-chart-2' },
+  ]
+}
+
 const titleByScreen: Record<Screen, string> = {
-  dashboard: 'Dashboard', parkings: 'Estacionamientos', 'parking-detail': 'Parking',
+  dashboard: 'Métricas', parkings: 'Estacionamientos', 'parking-detail': 'Parking',
   users: 'Empleados', 'user-detail': 'Empleado', reservations: 'Reservas',
   'reservation-detail': 'Reserva', incidents: 'Incidencias', 'incident-detail': 'Incidencia',
   penalties: 'Penalizaciones', 'penalty-detail': 'Penalización',
@@ -43,62 +81,32 @@ const titleByScreen: Record<Screen, string> = {
   profile: 'Mi perfil',
 }
 
-const searchSuggestions = [
-  { type: 'RESERVAS', items: [{ id: '#82731', sub: 'Parking Centro · Facundo Díaz' }, { id: '#82735', sub: 'Parking Centro · No honrada' }] },
-  { type: 'USUARIOS', items: [{ id: 'Facundo Díaz', sub: 'facundo.diaz@gmail.com' }, { id: 'Ana Lucía Méndez', sub: 'almendes@gmail.com' }] },
-  { type: 'PARKINGS', items: [{ id: 'Parking Centro', sub: 'CABA · Activo' }, { id: 'Parking Palermo', sub: 'CABA · Activo' }] },
-]
-
-function GlobalSearch({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const [q, setQ] = useState('')
+function NotificationsPanel({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.searchBackdrop} onPress={onClose}>
-        <Pressable style={styles.searchSheet} onPress={e => e.stopPropagation()}>
-          <View style={styles.searchInputRow}>
-            <Feather name="search" size={16} color={colors.mutedForeground} />
-            <TextInput
-              value={q} onChangeText={setQ} autoFocus placeholderTextColor={colors.mutedForeground}
-              placeholder="Buscar reserva, usuario, patente, parking..." style={styles.searchInput}
-            />
-            <Pressable onPress={onClose}><Feather name="x" size={16} color={colors.mutedForeground} /></Pressable>
+      <Pressable style={styles.notifBackdrop} onPress={onClose}>
+        <Pressable style={styles.notifSheet} onPress={e => e.stopPropagation()}>
+          <View style={styles.notifHeader}>
+            <Text style={styles.notifTitle}>Notificaciones</Text>
+            <Pressable onPress={onClose} hitSlop={12} style={styles.notifClose}><Feather name="x" size={20} color={colors.mutedForeground} /></Pressable>
           </View>
-          <ScrollView style={{ maxHeight: 400 }}>
-            {q.length === 0 ? (
-              <Text style={styles.searchHint}>Busca por ID de reserva, nombre de usuario, patente, email o nombre de parking</Text>
-            ) : (
-              searchSuggestions.map(group => {
-                const matches = group.items.filter(i => i.id.toLowerCase().includes(q.toLowerCase()) || i.sub.toLowerCase().includes(q.toLowerCase()))
-                if (matches.length === 0) return null
-                return (
-                  <View key={group.type} style={{ marginBottom: 8 }}>
-                    <Text style={styles.searchGroupLabel}>{group.type}</Text>
-                    {matches.map(item => (
-                      <Pressable key={item.id} onPress={onClose} style={styles.searchResultRow}>
-                        <View style={styles.searchResultIcon}><Feather name="search" size={12} color={colors.primary} /></View>
-                        <View>
-                          <Text style={styles.searchResultTitle}>{item.id}</Text>
-                          <Text style={styles.searchResultSub}>{item.sub}</Text>
-                        </View>
-                      </Pressable>
-                    ))}
-                  </View>
-                )
-              })
-            )}
-          </ScrollView>
+          <EmptyState
+            icon="bell-off"
+            title="No tenés notificaciones"
+            message="Cuando llegue una reserva nueva a tus estacionamientos, la vas a ver acá."
+          />
         </Pressable>
       </Pressable>
     </Modal>
   )
 }
 
-function Drawer({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function Drawer({ visible, onClose, items }: { visible: boolean; onClose: () => void; items: NavGroup[] }) {
   const { screen, navigate } = useNav()
   const { principal, signOut } = useAuthOptional()
   const insets = useSafeAreaInsets()
 
-  const activeGroup = navItems.find(n => n.id === screen || n.detail === screen)
+  const activeGroup = items.find(n => n.id === screen || n.detail === screen)
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -118,12 +126,12 @@ function Drawer({ visible, onClose }: { visible: boolean; onClose: () => void })
           </View>
 
           <ScrollView style={{ flex: 1 }}>
-            {navItems.map(item => {
+            {items.map(item => {
               const active = activeGroup?.id === item.id
               return (
                 <Pressable
                   key={item.id}
-                  onPress={() => { navigate(item.id); onClose() }}
+                  onPress={() => { navigate(item.id, item.params); onClose() }}
                   style={[styles.drawerItem, active && styles.drawerItemActive]}
                 >
                   <Feather name={item.icon} size={16} color={active ? colors.primary : colors.mutedForeground} />
@@ -199,11 +207,72 @@ function EmployeeShell() {
 }
 
 function Root() {
-  const { screen, canBack, back, navigate } = useNav()
+  const { screen, canBack, back, navigate, reset } = useNav()
   const { status, principal } = useAuthOptional()
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [notifCount, setNotifCount] = useState(0)
   const insets = useSafeAreaInsets()
+
+  // Identifies *who* is signed in (admin or employee) — not just whether
+  // someone is. Used below to detect an identity switch (e.g. the dev
+  // quick-pick going from María to Diego) so stale screen/params and a
+  // stale parkings list from the PREVIOUS identity never leak into the new
+  // one (that previously caused e.g. Diego rendering María's parking detail
+  // and getting a 404 from the backend's ownership check).
+  const identityKey = status === 'authenticated' ? (principal?.id ?? null) : null
+  const isAdmin = status === 'authenticated' && principal?.kind === 'admin'
+  const parkingsShape = useOwnParkingsShape(isAdmin ? identityKey : null)
+  // Both admins and employees can receive push — not gated to isAdmin.
+  useRegisterPushToken(identityKey)
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener(() => setNotifCount(c => c + 1))
+    return () => sub.remove()
+  }, [])
+
+  // Whether the one-time "land on the right home screen" redirect has fired
+  // yet for the CURRENT identity. Tracked separately from `screen` itself,
+  // since a single-parking owner navigating away from their parking
+  // afterwards (e.g. to Empleados) is expected and must NOT re-trigger the
+  // "still redirecting" loading state below.
+  //
+  // Real state, not a ref: the loading gate below reads this value to decide
+  // whether to keep showing `LoadingBlock`. A ref mutated from inside the
+  // effect wouldn't re-render Root when it flips to `true` — for a 'single'
+  // shape that went unnoticed because the same effect also calls `reset()`,
+  // whose own state update incidentally forced the re-render that picked up
+  // the ref change; for 'empty' or 'multi' shapes (no `reset()` call) the
+  // gate never got re-evaluated and the app was stuck on `LoadingBlock`
+  // forever even after the shape had resolved.
+  const [hasAppliedInitialShape, setHasAppliedInitialShape] = useState(false)
+  const [lastIdentityKey, setLastIdentityKey] = useState<string | null>(null)
+
+  // Detected synchronously during render (not only in the effect below) so
+  // the very first render after an identity switch never shows the
+  // PREVIOUS identity's screen — there's no gap where stale content could
+  // flash or fire a request under the new identity.
+  if (identityKey !== lastIdentityKey) {
+    setLastIdentityKey(identityKey)
+    setHasAppliedInitialShape(false)
+  }
+
+  // Clears whatever screen/params the previous identity was viewing on an
+  // identity switch (harmless no-op on first load, since the stack already
+  // defaults to `parkings`). The effect below then lands the new identity
+  // on its actual home once its shape is known.
+  useEffect(() => {
+    reset('parkings')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identityKey])
+
+  useEffect(() => {
+    if (!parkingsShape.shape || hasAppliedInitialShape) return
+    setHasAppliedInitialShape(true)
+    if (parkingsShape.shape.kind === 'single') {
+      reset('parking-detail', { id: parkingsShape.shape.parking.id })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parkingsShape.shape, hasAppliedInitialShape])
 
   if (status === 'loading') {
     return <View style={[styles.flex1, { justifyContent: 'center' }]}><LoadingBlock /></View>
@@ -218,7 +287,17 @@ function Root() {
 
   if (principal?.kind === 'employee') return <EmployeeShell />
 
+  // Still resolving single-vs-multi, or resolved-but-not-yet-redirected —
+  // brief loading state so a single-parking owner never sees a flash of the
+  // stack's default `dashboard` start screen before landing on their parking.
+  if (parkingsShape.status === 'loading' || !hasAppliedInitialShape) {
+    return <View style={[styles.flex1, { justifyContent: 'center' }]}><LoadingBlock /></View>
+  }
+
   const ScreenComponent = screens[screen]
+  const items = navItemsFor(parkingsShape.shape)
+  const singleParking = parkingsShape.shape?.kind === 'single' ? parkingsShape.shape.parking : null
+  const title = singleParking && screen === 'parking-detail' ? singleParking.name : titleByScreen[screen]
 
   return (
     <View style={styles.flex1}>
@@ -226,13 +305,14 @@ function Root() {
         <Pressable onPress={canBack ? back : () => setDrawerOpen(true)} style={styles.topbarBtn}>
           <Feather name={canBack ? 'arrow-left' : 'menu'} size={19} color={colors.foreground} />
         </Pressable>
-        <Text style={styles.topbarTitle} numberOfLines={1}>{titleByScreen[screen]}</Text>
-        <Pressable onPress={() => setSearchOpen(true)} style={styles.topbarBtn}>
-          <Feather name="search" size={18} color={colors.foreground} />
-        </Pressable>
-        <Pressable style={styles.topbarBtn}>
+        <Text style={styles.topbarTitle} numberOfLines={1}>{title}</Text>
+        <Pressable onPress={() => { setNotifOpen(true); setNotifCount(0) }} style={styles.topbarBtn}>
           <Feather name="bell" size={18} color={colors.foreground} />
-          <View style={styles.notifDot} />
+          {notifCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>{notifCount > 99 ? "+99" : notifCount}</Text>
+            </View>
+          )}
         </Pressable>
         <Pressable onPress={() => navigate('profile')} style={styles.topbarBtn}>
           <Feather name="user" size={18} color={screen === 'profile' ? colors.primary : colors.foreground} />
@@ -243,8 +323,8 @@ function Root() {
         <ScreenComponent />
       </View>
 
-      <Drawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
-      <GlobalSearch visible={searchOpen} onClose={() => setSearchOpen(false)} />
+      <Drawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} items={items} />
+      <NotificationsPanel visible={notifOpen} onClose={() => setNotifOpen(false)} />
     </View>
   )
 }
@@ -274,7 +354,14 @@ const styles = StyleSheet.create({
   topbarBtn: { padding: 8, borderRadius: 8 },
   topbarTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground, marginLeft: 2 },
   employeeName: { fontSize: 12, color: colors.mutedForeground, maxWidth: 120 },
-  notifDot: { position: 'absolute', top: 6, right: 6, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.red },
+
+  notifBadge: { position: 'absolute', top: 2, right: 0, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  notifBadgeText: { fontSize: 9, fontWeight: '700', color: '#fff' },
+  notifBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', paddingTop: 80, paddingHorizontal: 16 },
+  notifSheet: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, overflow: 'hidden' },
+  notifHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
+  notifClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', margin: -8 },
+  notifTitle: { fontSize: 14, fontWeight: '600', color: colors.foreground },
 
   drawerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', flexDirection: 'row' },
   drawerPanel: { width: 260, maxWidth: '82%', height: '100%', backgroundColor: colors.sidebarBg, borderRightWidth: 1, borderRightColor: colors.sidebarBorder },
@@ -295,14 +382,4 @@ const styles = StyleSheet.create({
   drawerUserName: { fontSize: 12, fontWeight: '600', color: colors.foreground },
   drawerUserRole: { fontSize: 10, color: colors.amber, fontFamily: MONO },
 
-  searchBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', paddingTop: 80, paddingHorizontal: 16 },
-  searchSheet: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, overflow: 'hidden', maxHeight: '75%' },
-  searchInputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
-  searchInput: { flex: 1, fontSize: 14, color: colors.foreground, padding: 0 },
-  searchHint: { fontSize: 13, color: colors.mutedForeground, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
-  searchGroupLabel: { fontSize: 10, fontWeight: '700', color: colors.mutedForeground, letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 },
-  searchResultRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  searchResultIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: alpha(colors.primary, 15), alignItems: 'center', justifyContent: 'center' },
-  searchResultTitle: { fontSize: 13, fontWeight: '600', color: colors.foreground },
-  searchResultSub: { fontSize: 11, color: colors.mutedForeground },
 })

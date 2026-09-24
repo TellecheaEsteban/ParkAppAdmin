@@ -252,12 +252,13 @@ export function AlertBanner({ type, title, message }: { type: 'error' | 'warning
 // ---------------------------------------------------------------------------
 // EmptyState
 // ---------------------------------------------------------------------------
-export function EmptyState({ icon = 'inbox', title, message }: { icon?: keyof typeof Feather.glyphMap; title: string; message?: string }) {
+export function EmptyState({ icon = 'inbox', title, message, action }: { icon?: keyof typeof Feather.glyphMap; title: string; message?: string; action?: ReactNode }) {
   return (
     <View style={s.emptyState}>
       <Feather name={icon} size={28} color={colors.mutedForeground} />
       <Text style={s.emptyTitle}>{title}</Text>
       {message ? <Text style={s.emptyMsg}>{message}</Text> : null}
+      {action ? <View style={{ marginTop: 8 }}>{action}</View> : null}
     </View>
   )
 }
@@ -277,6 +278,55 @@ export function ListRow({ title, subtitle, trailing, onPress }: {
       {trailing}
       {onPress && <Feather name="chevron-right" size={16} color={colors.mutedForeground} />}
     </Pressable>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Pagination — page-size select + prev/next, for lists too long to show in
+// full. Purely a controller: the caller owns `page`/`pageSize` state and
+// slices its own data; this never fetches or knows about the dataset shape.
+// ---------------------------------------------------------------------------
+export function Pagination({
+  page, pageSize, total, onPageChange, onPageSizeChange, pageSizeOptions = [25, 50, 100],
+}: {
+  page: number
+  pageSize: number
+  total: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (size: number) => void
+  pageSizeOptions?: number[]
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1
+  const to = Math.min(total, page * pageSize)
+  return (
+    <View style={s.paginationRow}>
+      <Text style={s.paginationText}>
+        {from}–{to} de {total}
+      </Text>
+      <View style={s.paginationControls}>
+        <Select
+          value={String(pageSize)}
+          onChange={(v) => onPageSizeChange(Number(v))}
+          options={pageSizeOptions.map(n => ({ value: String(n), label: `${n} / pág.` }))}
+        />
+        <Pressable
+          disabled={page <= 1}
+          onPress={() => onPageChange(page - 1)}
+          style={[s.pageBtn, page <= 1 && s.pageBtnDisabled]}
+        >
+          <Feather name="chevron-left" size={16} color={page <= 1 ? colors.mutedForeground : colors.foreground} />
+        </Pressable>
+        <Text style={s.paginationText}>{page} / {totalPages}</Text>
+        <Pressable
+          disabled={page >= totalPages}
+          onPress={() => onPageChange(page + 1)}
+          style={[s.pageBtn, page >= totalPages && s.pageBtnDisabled]}
+        >
+          <Feather name="chevron-right" size={16} color={page >= totalPages ? colors.mutedForeground : colors.foreground} />
+        </Pressable>
+      </View>
+    </View>
   )
 }
 
@@ -443,6 +493,19 @@ const s = StyleSheet.create({
   },
   listRowTitle: { fontSize: 14, fontWeight: '600', color: colors.foreground },
   listRowSubtitle: { fontSize: 12, color: colors.mutedForeground },
+
+  paginationRow: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+    gap: 10, paddingHorizontal: 14, paddingVertical: 12,
+    borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  paginationControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  paginationText: { fontSize: 12, color: colors.mutedForeground },
+  pageBtn: {
+    width: 30, height: 30, borderRadius: 6, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  pageBtnDisabled: { opacity: 0.4 },
 
   fieldLabel: { fontSize: 11, color: colors.mutedForeground, marginBottom: 2 },
   fieldValue: { fontSize: 14, color: colors.foreground },

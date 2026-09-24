@@ -130,6 +130,7 @@ export function UserDetailScreen() {
 
       <View style={u_.actionsRow}>
         <Btn variant="secondary" size="sm" onPress={() => setShowEdit(true)}>Editar</Btn>
+        <Btn variant="secondary" size="sm" onPress={() => {}}>Reiniciar contraseña</Btn>
         {emp.status === 'ACTIVE' && <Btn variant="danger" size="sm" onPress={() => setShowBlock(true)}>Suspender</Btn>}
         {emp.status !== 'ACTIVE' && <Btn variant="primary" size="sm" onPress={() => doStatus('ACTIVE')}>Reactivar</Btn>}
       </View>
