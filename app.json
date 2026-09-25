@@ -21,7 +21,8 @@
         }
       ],
       "@maplibre/maplibre-react-native",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-sharing"
     ]
   }
 }

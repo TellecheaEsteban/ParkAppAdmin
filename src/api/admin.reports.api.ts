@@ -28,7 +28,14 @@ export interface RankingEntry {
   cancelacion: number
 }
 
+export interface ReportExport {
+  filename: string
+  content: string
+}
+
 export const reportsApi = {
+  export: (period: 'day' | 'week' | 'month', date: string, parkingId?: string) =>
+    apiClient.get<ReportExport>('/admin/reports/export', { period, date, parkingId }),
   general: (parkingId?: string) => apiClient.get<GeneralReport>('/admin/reports/general', { parkingId }),
   funnel: () => apiClient.get<FunnelStage[]>('/admin/reports/funnel'),
   retention: () => apiClient.get<RetentionReport>('/admin/reports/retention'),

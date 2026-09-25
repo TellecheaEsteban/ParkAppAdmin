@@ -1,182 +1,146 @@
 import { useState } from 'react'
-import { View, Text, StyleSheet } from 'react-native'
-import { Screen, SectionHeader, Tabs, Card, MiniBarChart, ProgressBar, LoadingBlock, ErrorBlock } from '../components'
-import { reportsApi, GeneralReport, FunnelStage, RetentionReport, RankingEntry } from '../api/admin.reports.api'
-import { useAsync } from '../hooks/useAsync'
+import { View, Text, StyleSheet, Pressable, Alert } from 'react-native'
+import { Feather } from '@expo/vector-icons'
+import { Screen, SectionHeader, Card, Tabs, Btn } from '../components'
+import { reportsApi } from '../api/admin.reports.api'
+import { useParkingFilter } from '../hooks/useParkingFilter'
 import { colors } from '../theme'
 
-function GeneralTab({ data }: { data: GeneralReport }) {
-  return (
-    <View style={{ gap: 12 }}>
-      <Card style={{ padding: 16 }}>
-        <Text style={rp.cardTitle}>Reservas diarias — últimos 7 días</Text>
-        <MiniBarChart data={data.reservasDiarias.map(d => ({ label: d.date.split(' ')[0], value: d.reservas }))} color={colors.primary} />
-      </Card>
-      <Card style={{ padding: 16 }}>
-        <Text style={rp.cardTitle}>Métricas del período</Text>
-        <View style={{ gap: 10 }}>
-          {data.periodMetrics.map(m => (
-            <View key={m.label} style={rp.metricRow}>
-              <View>
-                <Text style={rp.metricLabel}>{m.label}</Text>
-                <Text style={rp.metaText}>{m.sub}</Text>
-              </View>
-              <Text style={rp.metricValue}>{m.value}</Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-      <Card style={{ padding: 16 }}>
-        <Text style={rp.cardTitle}>Comisiones mensuales</Text>
-        <MiniBarChart data={data.comisionesMensuales.map(d => ({ label: d.mes, value: d.comisiones }))} color={colors.primary} formatValue={v => `$${(v / 1000000).toFixed(1)}M`} />
-      </Card>
-      <Card style={{ padding: 16 }}>
-        <Text style={rp.cardTitle}>Usuarios activos vs nuevos</Text>
-        <MiniBarChart data={data.usuariosActivos.map(d => ({ label: d.mes, value: d.activos }))} color={colors.blue} />
-      </Card>
-      <Card style={{ padding: 16 }}>
-        <Text style={rp.cardTitle}>Reservas por ciudad — mes actual</Text>
-        <View style={{ gap: 10 }}>
-          {data.reservasPorCiudad.map(c => (
-            <View key={c.city}>
-              <View style={rp.cityRow}>
-                <Text style={rp.cityName}>{c.city}</Text>
-                <Text style={rp.cityCount}>{c.count} · {c.pct}%</Text>
-              </View>
-              <ProgressBar pct={c.pct} color={colors.blue} />
-            </View>
-          ))}
-        </View>
-      </Card>
-    </View>
-  )
+type Period = 'day' | 'week' | 'month'
+
+const PERIOD_TABS: Record<string, Period> = { Diario: 'day', Semanal: 'week', Mensual: 'month' }
+const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+const DAY_MS = 86_400_000
+
+const p2 = (n: number) => String(n).padStart(2, '0')
+const ymd = (d: Date) => `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`
+const todayUtc = () => {
+  const n = new Date()
+  return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()))
 }
 
-function FunnelTab({ data }: { data: FunnelStage[] }) {
-  return (
-    <Card style={{ padding: 16 }}>
-      <Text style={rp.cardTitle}>Funnel Driver App — mes actual</Text>
-      <Text style={[rp.metaText, { marginBottom: 16 }]}>Conversión desde búsqueda hasta reserva completada</Text>
-      <View style={{ gap: 12 }}>
-        {data.map((f, i) => {
-          const pct = Math.round((f.count / data[0].count) * 100)
-          const dropFrom = i > 0 ? Math.round(((data[i - 1].count - f.count) / data[i - 1].count) * 100) : 0
-          return (
-            <View key={f.stage}>
-              <View style={rp.funnelHeader}>
-                <Text style={rp.funnelStage}>{f.stage}</Text>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  {i > 0 && <Text style={rp.dropText}>-{dropFrom}%</Text>}
-                  <Text style={rp.funnelCount}>{f.count.toLocaleString()}</Text>
-                  <Text style={rp.metaText}>{pct}%</Text>
-                </View>
-              </View>
-              <View style={rp.funnelTrack}>
-                <View style={[rp.funnelFill, { width: `${pct}%`, backgroundColor: `hsl(${220 - i * 20}, 80%, ${55 - i * 3}%)` }]} />
-              </View>
-            </View>
-          )
-        })}
-      </View>
-    </Card>
-  )
+/** Moves the reference date by one day / week / month. */
+function shift(date: Date, period: Period, delta: number): Date {
+  if (period === 'day') return new Date(date.getTime() + delta * DAY_MS)
+  if (period === 'week') return new Date(date.getTime() + delta * 7 * DAY_MS)
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + delta, 1))
 }
 
-function RetentionTab({ data }: { data: RetentionReport }) {
-  return (
-    <View style={{ gap: 12 }}>
-      {data.metrics.map(m => (
-        <Card key={m.label} style={{ padding: 16 }}>
-          <Text style={rp.retentionLabel}>{m.label}</Text>
-          <Text style={rp.retentionValue}>{m.value}</Text>
-          <Text style={rp.metaText}>{m.sub}</Text>
-        </Card>
-      ))}
-      <Card style={{ padding: 16 }}>
-        <Text style={rp.cardTitle}>Usuarios activos mensuales</Text>
-        <MiniBarChart data={data.usuariosActivos.map(d => ({ label: d.mes, value: d.activos }))} color={colors.primary} />
-      </Card>
-    </View>
-  )
-}
-
-function RankingTab({ data }: { data: RankingEntry[] }) {
-  return (
-    <Card>
-      <View style={rp.rankHeader}><Text style={rp.cardTitle}>Ranking operativo — mes actual</Text></View>
-      {data.map((p, i) => (
-        <View key={p.name} style={rp.rankRow}>
-          <View style={[rp.rankBadge, i === 0 && { backgroundColor: 'rgba(251,191,36,0.2)' }, i === 1 && { backgroundColor: 'rgba(148,163,184,0.2)' }]}>
-            <Text style={[rp.rankNum, i === 0 && { color: colors.amber }, i === 1 && { color: colors.slate }]}>{i + 1}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={rp.rankName}>{p.name}</Text>
-            <Text style={rp.metaText}>{p.reservas} reservas · ${p.ingresos.toLocaleString()}</Text>
-            <View style={{ marginTop: 6 }}><ProgressBar pct={p.ocupacion} color={colors.blue} /></View>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[rp.rankStat, { color: p.noShow > 10 ? colors.red : p.noShow > 5 ? colors.amber : colors.emerald }]}>{p.noShow}% no-show</Text>
-            <Text style={[rp.rankStat, { color: p.cancelacion > 12 ? colors.amber : colors.mutedForeground }]}>{p.cancelacion}% cancel.</Text>
-          </View>
-        </View>
-      ))}
-    </Card>
-  )
+/** Human label for the period that contains `date`, and whether it is in the future. */
+function describe(date: Date, period: Period): { label: string; isCurrentOrFuture: boolean } {
+  const today = todayUtc()
+  if (period === 'day') {
+    return { label: ymd(date), isCurrentOrFuture: date.getTime() >= today.getTime() }
+  }
+  if (period === 'week') {
+    const start = new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * DAY_MS)
+    const end = new Date(start.getTime() + 6 * DAY_MS)
+    const todayStart = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * DAY_MS)
+    return { label: `${ymd(start)} al ${ymd(end)}`, isCurrentOrFuture: start.getTime() >= todayStart.getTime() }
+  }
+  const cur = today.getUTCFullYear() * 12 + today.getUTCMonth()
+  const sel = date.getUTCFullYear() * 12 + date.getUTCMonth()
+  return { label: `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, isCurrentOrFuture: sel >= cur }
 }
 
 export function ReportsScreen() {
-  const [tab, setTab] = useState('General')
+  const [tab, setTab] = useState('Diario')
+  const [date, setDate] = useState(todayUtc())
+  const [busy, setBusy] = useState<'download' | 'share' | null>(null)
+  const { parkingId, node: parkingFilter } = useParkingFilter()
 
-  const generalState = useAsync(() => reportsApi.general(), [])
-  const funnelState = useAsync(() => reportsApi.funnel(), [])
-  const retentionState = useAsync(() => reportsApi.retention(), [])
-  const rankingState = useAsync(() => reportsApi.ranking(), [])
+  const period = PERIOD_TABS[tab]
+  const { label, isCurrentOrFuture } = describe(date, period)
 
-  const tabState = tab === 'General' ? generalState
-    : tab === 'Funnel' ? funnelState
-    : tab === 'Retención' ? retentionState
-    : rankingState
+  // Native modules are loaded on demand: a build made before they were added
+  // would otherwise crash the whole app at startup.
+  const loadNative = () => {
+    try {
+      return { FS: require('expo-file-system') as typeof import('expo-file-system'), Sharing: require('expo-sharing') as typeof import('expo-sharing') }
+    } catch {
+      Alert.alert('Falta actualizar la app', 'Reconstruí la app nativa (npm run android) para poder descargar reportes.')
+      return null
+    }
+  }
+
+  const run = async (action: 'download' | 'share') => {
+    setBusy(action)
+    try {
+      const native = loadNative()
+      if (!native) return
+      const { FS, Sharing } = native
+      const report = await reportsApi.export(period, ymd(date), parkingId || undefined)
+
+      if (action === 'download') {
+        // The user picks the destination folder (e.g. Descargas) once per download.
+        let folder: InstanceType<typeof FS.Directory>
+        try {
+          folder = await FS.Directory.pickDirectoryAsync()
+        } catch {
+          return // picker cancelled
+        }
+        const saved = folder.createFile(report.filename, 'text/csv')
+        saved.write(report.content)
+        Alert.alert('Reporte descargado', `Se guardó como ${report.filename}.`)
+        return
+      }
+
+      const file = new FS.File(FS.Paths.cache, report.filename)
+      file.create({ overwrite: true })
+      file.write(report.content)
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('No disponible', 'Este dispositivo no permite compartir archivos.')
+        return
+      }
+      await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Compartir reporte' })
+    } catch (e) {
+      Alert.alert('No se pudo completar', e instanceof Error ? e.message : 'Intentá de nuevo.')
+    } finally {
+      setBusy(null)
+    }
+  }
 
   return (
     <Screen>
-      <SectionHeader title="Reportes & Analytics" subtitle="Métricas de tus estacionamientos" />
-      <Tabs tabs={['General', 'Funnel', 'Retención', 'Ranking']} active={tab} onChange={setTab} />
-      {tabState.status === 'loading' && <LoadingBlock />}
-      {tabState.status === 'error' && <ErrorBlock message={tabState.error} onRetry={tabState.reload} />}
-      {tab === 'General' && generalState.status === 'success' && <GeneralTab data={generalState.data} />}
-      {tab === 'Funnel' && funnelState.status === 'success' && <FunnelTab data={funnelState.data} />}
-      {tab === 'Retención' && retentionState.status === 'success' && <RetentionTab data={retentionState.data} />}
-      {tab === 'Ranking' && rankingState.status === 'success' && <RankingTab data={rankingState.data} />}
+      <SectionHeader title="Reportes" subtitle="Descargá un CSV con el resumen del período" />
+      <Tabs tabs={Object.keys(PERIOD_TABS)} active={tab} onChange={(t) => { setTab(t); setDate(todayUtc()) }} />
+      {parkingFilter && <View style={{ marginBottom: 12 }}>{parkingFilter}</View>}
+
+      <Card style={{ padding: 16, gap: 14 }}>
+        <Text style={rp.sectionLabel}>Período</Text>
+        <View style={rp.pickerRow}>
+          <Pressable onPress={() => setDate(shift(date, period, -1))} style={rp.pickerBtn} hitSlop={8}>
+            <Feather name="chevron-left" size={18} color={colors.foreground} />
+          </Pressable>
+          <Text style={rp.pickerText}>{label}</Text>
+          <Pressable
+            onPress={() => setDate(shift(date, period, 1))}
+            disabled={isCurrentOrFuture}
+            style={[rp.pickerBtn, isCurrentOrFuture && { opacity: 0.3 }]}
+            hitSlop={8}
+          >
+            <Feather name="chevron-right" size={18} color={colors.foreground} />
+          </Pressable>
+        </View>
+        <Text style={rp.hint}>
+          Archivo CSV para Excel o Google Sheets: el detalle de cada reserva completada y, abajo, un resumen por estacionamiento (reservas por estado, horas, ingresos y ticket promedio).
+          {period === 'week' ? ' La semana va de lunes a domingo.' : ''}
+        </Text>
+        <Btn variant="primary" disabled={busy !== null} onPress={() => run('download')}>
+          {busy === 'download' ? 'Descargando…' : 'Descargar reporte'}
+        </Btn>
+        <Btn variant="secondary" disabled={busy !== null} onPress={() => run('share')}>
+          {busy === 'share' ? 'Preparando…' : 'Compartir reporte'}
+        </Btn>
+      </Card>
     </Screen>
   )
 }
 
 const rp = StyleSheet.create({
-  cardTitle: { fontSize: 13, fontWeight: '600', color: colors.foreground, marginBottom: 12 },
-  metaText: { fontSize: 11, color: colors.mutedForeground },
-
-  metricRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  metricLabel: { fontSize: 13, color: colors.foreground },
-  metricValue: { fontSize: 14, fontWeight: '700', fontFamily: 'monospace', color: colors.blue },
-
-  cityRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  cityName: { fontSize: 13, color: colors.foreground, fontWeight: '600' },
-  cityCount: { fontSize: 12, color: colors.blue, fontFamily: 'monospace' },
-
-  funnelHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6, alignItems: 'center' },
-  funnelStage: { fontSize: 13, color: colors.foreground },
-  funnelCount: { fontSize: 13, fontWeight: '600', color: colors.foreground, fontFamily: 'monospace' },
-  dropText: { fontSize: 11, color: colors.red },
-  funnelTrack: { height: 20, backgroundColor: colors.muted, borderRadius: 4, overflow: 'hidden' },
-  funnelFill: { height: '100%', borderRadius: 4 },
-
-  retentionLabel: { fontSize: 11, color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 },
-  retentionValue: { fontSize: 24, fontWeight: '700', color: colors.blue, fontFamily: 'monospace' },
-
-  rankHeader: { padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
-  rankRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
-  rankBadge: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
-  rankNum: { fontSize: 12, fontWeight: '700', color: colors.mutedForeground },
-  rankName: { fontSize: 13, fontWeight: '600', color: colors.foreground },
-  rankStat: { fontSize: 10, fontFamily: 'monospace' },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5 },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
+  pickerBtn: { padding: 6, borderRadius: 8 },
+  pickerText: { fontSize: 15, fontWeight: '600', color: colors.foreground, minWidth: 190, textAlign: 'center' },
+  hint: { fontSize: 11, color: colors.mutedForeground },
 })
