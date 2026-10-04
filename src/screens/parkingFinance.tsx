@@ -4,7 +4,7 @@ import { Feather } from "@expo/vector-icons";
 import {
   Card,
   Btn,
-  Input,
+  MoneyInput,
   ActionModal,
   ListRow,
   Pagination,
@@ -157,13 +157,13 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
   const paged = d.reservations.slice((page - 1) * pageSize, page * pageSize);
 
   const openPrice = () => {
-    setPriceText(d.pricePerHour != null ? String(d.pricePerHour) : "");
+    setPriceText(d.pricePerHour != null ? String(Math.round(d.pricePerHour)) : "");
     setPriceError(null);
     setShowPrice(true);
   };
 
   const savePrice = async () => {
-    const value = Number(priceText.replace(",", "."));
+    const value = Number(priceText);
     if (!Number.isFinite(value) || value <= 0) {
       setPriceError("Ingresá un precio mayor a 0.");
       return;
@@ -245,7 +245,7 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
         <Text style={f_.modalTitle}>Precio por hora</Text>
         <Text style={f_.hint}>En pesos. Solo afecta a las reservas que se creen desde ahora.</Text>
         <View style={{ marginTop: 12 }}>
-          <Input placeholder="500" value={priceText} onChangeText={setPriceText} keyboardType="numeric" maxLength={9} />
+          <MoneyInput placeholder="500" value={priceText} onChangeText={setPriceText} maxDigits={7} />
           {priceError && <Text style={f_.error}>{priceError}</Text>}
         </View>
         <View style={f_.modalActions}>

@@ -8,6 +8,7 @@ import {
   View, Text, Pressable, TextInput, StyleSheet, Modal as RNModal,
   ScrollView, Switch, ActivityIndicator,
 } from 'react-native'
+import type { StyleProp, ViewStyle } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { colors, alpha, MONO } from './theme'
 
@@ -161,6 +162,30 @@ export function Input({ placeholder, value, onChangeText, style, keyboardType, a
   )
 }
 
+/** "2000" -> "2.000" (es-AR thousands separator). */
+export function formatThousands(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+/**
+ * Money field (whole pesos). `value` / `onChangeText` carry the raw digits
+ * ("2000"); only the field shows the separators ("2.000").
+ */
+export function MoneyInput({ placeholder, value = '', onChangeText, style, maxDigits = 9 }: {
+  placeholder?: string; value?: string; onChangeText?: (digits: string) => void; style?: object
+  maxDigits?: number
+}) {
+  return (
+    <Input
+      placeholder={placeholder}
+      value={formatThousands(value)}
+      onChangeText={t => onChangeText?.(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, maxDigits))}
+      keyboardType="numeric"
+      style={style}
+    />
+  )
+}
+
 export function Select({ value, onChange, options, placeholder }: {
   value: string; onChange: (v: string) => void
   options: { value: string; label: string }[]; placeholder?: string
@@ -252,6 +277,34 @@ export function AlertBanner({ type, title, message }: { type: 'error' | 'warning
 // ---------------------------------------------------------------------------
 // EmptyState
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// FieldLabel — a form field's label with an optional "?" tooltip. Tapping the
+// icon expands a small info box inline (no absolute-positioned popover, so it
+// behaves correctly inside a scrolling modal).
+// ---------------------------------------------------------------------------
+export function FieldLabel({ label, required, tooltip, style }: {
+  label: string; required?: boolean; tooltip?: string; style?: StyleProp<ViewStyle>
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <View style={style}>
+      <View style={s.fieldLabelRow}>
+        <Text style={s.fieldLabelText}>{label}{required ? ' *' : ''}</Text>
+        {tooltip ? (
+          <Pressable onPress={() => setOpen(o => !o)} hitSlop={8}>
+            <Feather name="help-circle" size={14} color={open ? colors.primary : colors.mutedForeground} />
+          </Pressable>
+        ) : null}
+      </View>
+      {open && tooltip ? (
+        <View style={s.tooltipBox}>
+          <Text style={s.tooltipText}>{tooltip}</Text>
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
 export function EmptyState({ icon = 'inbox', title, message, action }: { icon?: keyof typeof Feather.glyphMap; title: string; message?: string; action?: ReactNode }) {
   return (
     <View style={s.emptyState}>
@@ -482,6 +535,14 @@ const s = StyleSheet.create({
   alertBanner: { padding: 14, borderRadius: 8, borderWidth: 1, marginBottom: 12, gap: 4 },
   alertTitle: { fontSize: 13, fontWeight: '700' },
   alertMsg: { fontSize: 12, opacity: 0.85 },
+
+  fieldLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  fieldLabelText: { fontSize: 11, color: colors.mutedForeground },
+  tooltipBox: {
+    backgroundColor: alpha(colors.primary, 8), borderWidth: 1, borderColor: alpha(colors.primary, 22),
+    borderRadius: 8, padding: 10, marginBottom: 8,
+  },
+  tooltipText: { fontSize: 11, color: colors.foreground, lineHeight: 16 },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 48, gap: 8 },
   emptyTitle: { fontSize: 14, fontWeight: '600', color: colors.foreground },

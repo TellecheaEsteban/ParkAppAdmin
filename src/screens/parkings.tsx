@@ -25,6 +25,7 @@ import {
   ActionModal,
   ProgressBar,
   EmptyState,
+  FieldLabel,
   LoadingBlock,
   ErrorBlock,
 } from "../components";
@@ -557,11 +558,14 @@ function NewParkingModal({
           {err("address") && (
             <Text style={p_.fieldError}>{err("address")}</Text>
           )}
-          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
-            Capacidad física *
-          </Text>
+          <FieldLabel
+            style={{ marginTop: 12 }}
+            label="Capacidad física"
+            required
+            tooltip="Cantidad total de lugares que tiene el estacionamiento, se usen o no en la app."
+          />
           <Input
-            placeholder="120"
+            placeholder=""
             keyboardType="numeric"
             value={form.capacity}
             onChangeText={setNum("capacity", LIMITS.capacityDigits)}
@@ -570,11 +574,13 @@ function NewParkingModal({
           {err("capacity") && (
             <Text style={p_.fieldError}>{err("capacity")}</Text>
           )}
-          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
-            Capacidad marketplace
-          </Text>
+          <FieldLabel
+            style={{ marginTop: 12 }}
+            label="Capacidad disponible en la app"
+            tooltip="Cuántos de esos lugares se pueden reservar desde la app. Puede ser menor a la capacidad física."
+          />
           <Input
-            placeholder="Espacios que se podrán reservar desde la app"
+            placeholder=""
             keyboardType="numeric"
             value={form.marketplaceCapacity}
             onChangeText={setNum("marketplaceCapacity", LIMITS.capacityDigits)}
