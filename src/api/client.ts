@@ -67,7 +67,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!ENV.apiUrl) {
     throw new ApiError(
-      'La app no tiene configurada la URL del servidor (EXPO_PUBLIC_API_URL). Revisá tu archivo .env.',
+      `La app no tiene configurada la URL del servidor (EXPO_PUBLIC_API_URL_${ENV.apiTarget.toUpperCase()}). Revisá tu archivo .env.`,
       'config',
     )
   }

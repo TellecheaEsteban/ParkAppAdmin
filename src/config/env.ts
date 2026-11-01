@@ -8,9 +8,21 @@ function normalizeBaseUrl(url: string | undefined): string {
 }
 
 export type AuthMode = "dev" | "auth0"
+export type ApiTarget = "local" | "prod"
+
+// Each EXPO_PUBLIC_* must be read by its full literal name — Expo inlines them
+// at build time and can't resolve a computed key.
+const apiTarget: ApiTarget = process.env.EXPO_PUBLIC_API_TARGET === "prod" ? "prod" : "local"
 
 export const ENV = {
-  apiUrl: normalizeBaseUrl(process.env.EXPO_PUBLIC_API_URL),
+  apiTarget,
+  // EXPO_PUBLIC_API_URL is the pre-target single URL, kept as a fallback for
+  // older .env files.
+  apiUrl: normalizeBaseUrl(
+    (apiTarget === "prod"
+      ? process.env.EXPO_PUBLIC_API_URL_PROD
+      : process.env.EXPO_PUBLIC_API_URL_LOCAL) || process.env.EXPO_PUBLIC_API_URL,
+  ),
   // Which AuthProvider backs useAuth(). "dev" talks to /admin/auth/login;
   // "auth0" uses the (stubbed) Auth0 provider. Keep in sync with the backend's
   // AUTH_MODE.
@@ -30,7 +42,8 @@ export const ENV = {
 
 if (__DEV__ && !ENV.apiUrl) {
   console.warn(
-    '[env] EXPO_PUBLIC_API_URL no está definida. Configurala en tu archivo .env ' +
+    `[env] EXPO_PUBLIC_API_URL_${apiTarget.toUpperCase()} no está definida ` +
+    `(EXPO_PUBLIC_API_TARGET=${apiTarget}). Configurala en tu archivo .env ` +
     '(ver .env.example) para poder consumir el backend/mock backend.',
   )
 }
