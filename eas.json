@@ -1,0 +1,33 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_TARGET": "prod",
+        "EXPO_PUBLIC_API_URL_PROD": "https://parkappmanager.onrender.com/api/v1",
+        "EXPO_PUBLIC_AUTH_MODE": "auth0",
+        "EXPO_PUBLIC_MAP_PROVIDER": "maptiler",
+        "EXPO_PUBLIC_MAPTILER_STYLE": "streets-v2-dark"
+      }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_TARGET": "prod",
+        "EXPO_PUBLIC_API_URL_PROD": "https://parkappmanager.onrender.com/api/v1",
+        "EXPO_PUBLIC_AUTH_MODE": "auth0",
+        "EXPO_PUBLIC_MAP_PROVIDER": "maptiler",
+        "EXPO_PUBLIC_MAPTILER_STYLE": "streets-v2-dark"
+      }
+    }
+  }
+}

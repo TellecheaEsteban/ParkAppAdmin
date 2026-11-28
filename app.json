@@ -32,6 +32,12 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "35b884d0-dff3-42c2-b58b-3d0b5b44dfb5"
+      }
+    },
+    "owner": "estebantellechea"
   }
 }
