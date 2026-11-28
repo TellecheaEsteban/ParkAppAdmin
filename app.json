@@ -6,7 +6,8 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.parkappadmin"
     },
     "android": {
       "predictiveBackGestureEnabled": false,
@@ -22,7 +23,15 @@
       ],
       "@maplibre/maplibre-react-native",
       "expo-notifications",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
     ]
   }
 }

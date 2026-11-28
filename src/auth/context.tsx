@@ -3,7 +3,7 @@ import { ENV } from '../config/env'
 import { devAuthProvider } from './providers/dev'
 import { auth0AuthProvider } from './providers/auth0'
 import { setDevIdentity } from './devIdentity'
-import type { AuthProvider } from './provider'
+import { AuthCancelledError, type AuthProvider, type SignInArgs } from './provider'
 import type { Principal } from './principal'
 
 const provider: AuthProvider = ENV.authMode === 'auth0' ? auth0AuthProvider : devAuthProvider
@@ -14,7 +14,7 @@ interface AuthValue {
   status: AuthStatus
   principal: Principal | null
   error: string | null
-  signIn: (args?: { email?: string; password?: string }) => Promise<void>
+  signIn: (args?: SignInArgs) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -48,13 +48,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const signIn = useCallback(async (args?: { email?: string; password?: string }) => {
+  const signIn = useCallback(async (args?: SignInArgs) => {
     setError(null)
     try {
       const p = await provider.signIn(args)
       setPrincipal(p)
       setStatus('authenticated')
     } catch (e) {
+      if (e instanceof AuthCancelledError) return
       setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión')
       throw e
     }

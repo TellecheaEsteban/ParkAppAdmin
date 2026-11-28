@@ -1,44 +1,71 @@
+import { WebAuthError, WebAuthErrorCodes } from 'react-native-auth0'
+import { ENV } from '../../config/env'
 import { authApi } from '../../api/admin.auth.api'
-import { getAccessToken, setSession, clearSession } from '../session'
-import type { AuthProvider } from '../provider'
+import { getAuth0 } from '../auth0Client'
+import { AuthCancelledError, type AuthProvider } from '../provider'
 import type { Principal } from '../principal'
 
+// openid/profile/email let the backend read the verified email from /userinfo
+// on the first login; offline_access gets a refresh token so the session
+// survives the access token's expiry.
+const SCOPE = 'openid profile email offline_access'
+
 /**
- * Auth0 provider — NOT wired yet. To finish it:
- *
- *  1. `npx expo install react-native-auth0` (or `expo-auth-session` for a
- *     config-plugin-free managed build).
- *  2. Add EXPO_PUBLIC_AUTH0_DOMAIN / EXPO_PUBLIC_AUTH0_CLIENT_ID to ENV.
- *  3. `signIn`: run Universal Login, take `credentials.accessToken`, call
- *     `setSession(accessToken, refreshToken)`, then `authApi.me()` to map the
- *     token to an admin_users row (backend: AuthService.resolveViaAuth0).
- *  4. `restore`: if a token is stored, `authApi.me()`; on 401 try the refresh
- *     token, else return null.
- *  5. `signOut`: clear the local session AND call Auth0's `/v2/logout`.
- *
- * The rest of the app already goes through `useAuth()` / `apiClient` (which
- * sends `Authorization: Bearer <token>`), so nothing else needs to change.
+ * Auth0 Universal Login. Tokens live in the SDK's credentials manager (see
+ * session.ts); `authApi.me()` maps the token to an admin/employee — on the
+ * very first login the backend links or creates the account by verified email.
  */
 export const auth0AuthProvider: AuthProvider = {
   async restore(): Promise<Principal | null> {
-    const token = await getAccessToken()
-    if (!token) return null
+    const auth0 = getAuth0()
+    if (!(await auth0.credentialsManager.hasValidCredentials())) return null
     try {
       return await authApi.me()
     } catch {
-      await clearSession()
+      await auth0.credentialsManager.clearCredentials()
       return null
     }
   },
 
-  async signIn(): Promise<Principal> {
-    void setSession
-    throw new Error(
-      'Auth0 sign-in is not configured yet — see src/auth/providers/auth0.ts',
-    )
+  async signIn(args): Promise<Principal> {
+    const auth0 = getAuth0()
+    try {
+      const credentials = await auth0.webAuth.authorize({
+        scope: SCOPE,
+        audience: ENV.auth0Audience,
+        // prompt=login: always show the form, even when the browser still has an
+        // Auth0 session (otherwise it silently reuses the last account, e.g. a
+        // Google one, and "Crear cuenta" can't register a different email).
+        // screen_hint=signup opens it on the sign-up form.
+        additionalParameters: args?.signup ? { prompt: 'login', screen_hint: 'signup' } : { prompt: 'login' },
+      })
+      await auth0.credentialsManager.saveCredentials(credentials)
+    } catch (e) {
+      if (e instanceof WebAuthError && e.type === WebAuthErrorCodes.USER_CANCELLED) {
+        throw new AuthCancelledError()
+      }
+      throw e
+    }
+
+    try {
+      return await authApi.me()
+    } catch (e) {
+      // e.g. email not verified yet: drop the local tokens so the next attempt
+      // fetches fresh ones (and a fresh email_verified) from Auth0.
+      await auth0.credentialsManager.clearCredentials()
+      throw e
+    }
   },
 
   async signOut(): Promise<void> {
-    await clearSession()
+    const auth0 = getAuth0()
+    // Ends the Auth0 browser session too, so "Iniciar sesión" asks for the
+    // credentials again instead of silently reusing the last account.
+    try {
+      await auth0.webAuth.clearSession()
+    } catch {
+      /* cancelled or offline — still clear the local session below */
+    }
+    await auth0.credentialsManager.clearCredentials()
   },
 }

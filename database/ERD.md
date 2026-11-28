@@ -61,6 +61,7 @@ erDiagram
         uuid id PK
         text name
         text email UK
+        text auth0_sub UK "nullable"
         enum status "ACTIVE | SUSPENDED"
         timestamptz created_at
     }
@@ -114,7 +115,8 @@ erDiagram
         text last_name
         text email UK
         text phone "nullable"
-        text password_hash "scrypt"
+        text password_hash "scrypt, nullable (dev logins only)"
+        text auth0_sub UK "nullable"
         enum role "MANAGER | ATTENDANT"
         enum status "ACTIVE | SUSPENDED | BLOCKED | DELETED"
         timestamptz created_at

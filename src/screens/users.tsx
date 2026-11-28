@@ -11,6 +11,7 @@ import { useAsync, describeError } from '../hooks/useAsync'
 import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useAuth } from '../auth/context'
 import { useNav } from '../nav'
+import { ENV } from '../config/env'
 import { colors, alpha } from '../theme'
 
 const roleLabel: Record<string, string> = { MANAGER: 'Encargado', ATTENDANT: 'Operario' }
@@ -130,7 +131,7 @@ export function UserDetailScreen() {
 
       <View style={u_.actionsRow}>
         <Btn variant="secondary" size="sm" onPress={() => setShowEdit(true)}>Editar</Btn>
-        <Btn variant="secondary" size="sm" onPress={() => {}}>Reiniciar contraseña</Btn>
+        {ENV.authMode !== 'auth0' && <Btn variant="secondary" size="sm" onPress={() => {}}>Reiniciar contraseña</Btn>}
         {emp.status === 'ACTIVE' && <Btn variant="danger" size="sm" onPress={() => setShowBlock(true)}>Suspender</Btn>}
         {emp.status !== 'ACTIVE' && <Btn variant="primary" size="sm" onPress={() => doStatus('ACTIVE')}>Reactivar</Btn>}
       </View>
@@ -170,6 +171,9 @@ export function UserDetailScreen() {
 }
 
 // ── Create / edit employee ─────────────────────────────────────────────────────
+
+// Under Auth0 employees have no password here — they sign up with their email.
+const usesAuth0 = ENV.authMode === 'auth0'
 
 const emptyForm = { firstName: '', lastName: '', email: '', password: '', role: 'ATTENDANT' }
 
@@ -212,7 +216,7 @@ function EmployeeFormModal({ visible, employee, onClose, onSaved }: {
     form.firstName.trim().length >= 2 &&
     form.lastName.trim().length >= 2 &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) &&
-    (editing ? form.password === '' || form.password.length >= 6 : form.password.length >= 6) &&
+    (form.password === '' ? editing || usesAuth0 : form.password.length >= 6) &&
     parkingIds.length > 0
 
   const submit = async () => {
@@ -252,10 +256,18 @@ function EmployeeFormModal({ visible, employee, onClose, onSaved }: {
         <Input placeholder="Pérez" value={form.lastName} onChangeText={set('lastName')} maxLength={60} />
         <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Email *</Text>
         <Input placeholder="juan.perez@parkapp.com" value={form.email} onChangeText={set('email')} autoCapitalize="none" maxLength={120} />
-        <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>
-          Contraseña {editing ? '(dejar vacío para no cambiar)' : '*'}
-        </Text>
-        <Input placeholder="Mínimo 6 caracteres" value={form.password} onChangeText={set('password')} autoCapitalize="none" secureTextEntry maxLength={64} />
+        {usesAuth0 ? (
+          <Text style={[u_.metaText, { marginTop: 6 }]}>
+            El empleado entra creando su cuenta en la app con este email.
+          </Text>
+        ) : (
+          <>
+            <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>
+              Contraseña {editing ? '(dejar vacío para no cambiar)' : '*'}
+            </Text>
+            <Input placeholder="Mínimo 6 caracteres" value={form.password} onChangeText={set('password')} autoCapitalize="none" secureTextEntry maxLength={64} />
+          </>
+        )}
         <Text style={[u_.fieldLabelBlock, { marginTop: 12 }]}>Rol</Text>
         <Select value={form.role} onChange={set('role')} options={roleOptions} />
 

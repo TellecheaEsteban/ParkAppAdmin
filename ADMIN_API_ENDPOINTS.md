@@ -25,7 +25,7 @@ Conventions:
 - `search` / `status` query params on list endpoints are optional filters.
 - Auth: the app sends `Authorization: Bearer <token>` on every call. Backend
   `AUTH_MODE=dev` (default) treats the token as base64(`dev:<email>`) issued by
-  `POST /admin/auth/login`; `AUTH_MODE=auth0` will validate a real Auth0 access
+  `POST /admin/auth/login`; `AUTH_MODE=auth0` validates a real Auth0 access
   token (same header, same `/admin/auth/me` contract). Every non-auth endpoint
   requires a resolvable identity.
 
@@ -41,7 +41,16 @@ The response shape of each endpoint is the corresponding TypeScript interface in
 |---|---|---|---|---|
 | POST | `/admin/auth/login` | `{ email, password? }` | `{ token, principal }` | dev mode; admins by email, **employees require `password`** (401 on mismatch) |
 | GET | `/admin/auth/me` | — | `Principal` | resolves the bearer token |
-| GET | `/admin/auth/dev/admins` | — | `Principal[]` | dev mode only; the login screen's quick-pick list (admins only) |
+| GET | `/admin/auth/dev/admins` | — | `Principal[]` | dev mode only (`[]` under auth0); the login screen's quick-pick list (admins only) |
+
+**Sign-up under `AUTH_MODE=auth0`** — there is no register endpoint. The app
+opens Auth0 Universal Login (sign-up form for "Crear cuenta") and calls
+`GET /admin/auth/me`. On the first request from an unknown Auth0 `sub` the
+backend reads the profile from Auth0 `/userinfo` and requires a **verified**
+email (403 "Verificá tu email…" otherwise), then links the `sub` to an existing
+admin with that email, else to an employee an owner registered with that
+email, else creates a new admin with no parkings. 403 too if that email is
+already linked to a different Auth0 account.
 
 `Principal = { kind: "admin"|"employee", id, name, email, scope, parkingIds? }`.
 There is no role/tier on admin accounts and no "sees everything" principal —
@@ -166,12 +175,22 @@ assignments. `?parkingId` narrows the list to one.
 | GET | `/admin/reservations` (`?search&status&parkingId`) | `AdminReservation[]` |
 | GET | `/admin/reservations/:id` | `AdminReservationDetail` (adds `timeline`) |
 | PATCH | `/admin/reservations/:id/approve` | `AdminReservation` |
+| PATCH | `/admin/reservations/:id/complete` (body `{ salidaReal? }`) | `AdminReservation` |
 
 `:id` is the display code (`#82731`); the app sends it URL-encoded. `approve`
 moves a `PENDING` reservation to `CONFIRMED` (400 if not pending); allowed for
 **employees and admins** on parkings they're authorised for; 404 when the
-reservation's parking is out of scope. This is the only reservations write, and
-the only endpoint (besides `auth/me`) an `employee` principal may use.
+reservation's parking is out of scope. `complete` moves an `ACTIVE`
+reservation to `COMPLETED` and sets `salidaReal` (ISO datetime, defaults to now;
+400 if not active or not after the entry), same scope rules as `approve`.
+These are the only reservations writes, and the only endpoints (besides
+`auth/me`) an `employee` principal may use.
+
+Lifecycle: `PENDING` → (approve) `CONFIRMED` → (automatic once `entradaPrevista`
+has passed) `ACTIVE` → (complete) `COMPLETED`. There's no scheduler: the
+CONFIRMED → ACTIVE sweep runs at the start of every reservations read and of the
+dashboard / parking reads that count `ACTIVE`, logging an `ACTIVE` event with
+origin `Sistema`.
 
 ## Incidents — `src/api/admin.incidents.api.ts`
 

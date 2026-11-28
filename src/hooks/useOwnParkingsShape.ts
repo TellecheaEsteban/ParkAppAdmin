@@ -53,5 +53,10 @@ export function useOwnParkingsShape(key: string | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, state.status, state.status === 'success' ? state.data : null])
 
-  return { status: state.status, shape, reload: state.reload }
+  return {
+    status: state.status,
+    shape,
+    error: state.status === 'error' ? state.error : null,
+    reload: state.reload,
+  }
 }

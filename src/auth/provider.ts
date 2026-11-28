@@ -6,7 +6,7 @@ import type { Principal } from './principal'
  * `Principal` through `useAuth()`.
  *
  *  - dev   -> providers/dev.ts     (POST /admin/auth/login)
- *  - auth0 -> providers/auth0.ts   (Auth0 Universal Login — stubbed)
+ *  - auth0 -> providers/auth0.ts   (Auth0 Universal Login)
  */
 export interface AuthProvider {
   /** Called once on app start. Return the session if one can be restored, else null. */
@@ -14,11 +14,25 @@ export interface AuthProvider {
 
   /**
    * Interactive sign-in. `dev` uses `args.email` (+ `args.password` for
-   * employees); `auth0` opens the browser and ignores args. Persists the token
-   * (src/auth/session.ts) as a side effect.
+   * employees); `auth0` opens the browser — on the sign-up form when
+   * `args.signup` — and ignores the rest. Persists the token as a side effect.
    */
-  signIn(args?: { email?: string; password?: string }): Promise<Principal>
+  signIn(args?: SignInArgs): Promise<Principal>
 
   /** Clear the stored session (and, for Auth0, the IdP session). */
   signOut(): Promise<void>
+}
+
+export interface SignInArgs {
+  email?: string
+  password?: string
+  signup?: boolean
+}
+
+/** The user closed the login browser — not an error worth showing. */
+export class AuthCancelledError extends Error {
+  constructor() {
+    super('Inicio de sesión cancelado')
+    this.name = 'AuthCancelledError'
+  }
 }

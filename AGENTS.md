@@ -36,9 +36,14 @@ Behind it is a swappable `AuthProvider` (`src/auth/provider.ts`), chosen by
 `ENV.authMode`:
 - `dev` (`providers/dev.ts`) — `POST /admin/auth/login` with an email; auto
   signs-in as `EXPO_PUBLIC_DEV_ADMIN_EMAIL` on launch (blank it for the login
-  screen). `providers/auth0.ts` is a documented stub for the eventual swap.
-- `session.ts` stores the token in `expo-secure-store` — same slot Auth0's
-  access token will use.
+  screen).
+- `auth0` (`providers/auth0.ts`) — `react-native-auth0` Universal Login
+  ("Iniciar sesión" / "Crear cuenta" = `screen_hint: signup`), then
+  `GET /admin/auth/me`; the backend links/registers by verified email on the
+  first call. Config: `EXPO_PUBLIC_AUTH0_DOMAIN` / `_CLIENT_ID` / `_AUDIENCE`.
+  `app.config.js` adds the SDK's config plugin only when a domain is set.
+- `session.ts` — dev tokens in `expo-secure-store`; under auth0
+  `getAccessToken()` reads the SDK's credentials manager (auto-refresh).
 
 Keep `EXPO_PUBLIC_AUTH_MODE` in sync with the Manager's `AUTH_MODE`.
 

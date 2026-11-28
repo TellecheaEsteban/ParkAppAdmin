@@ -33,4 +33,8 @@ export const reservationsApi = {
   /** PENDING -> CONFIRMED. Allowed for employees / owners on their parkings. */
   approve: (id: string) =>
     apiClient.patch<AdminReservation>(`/admin/reservations/${encodeURIComponent(id)}/approve`, {}),
+
+  /** ACTIVE -> COMPLETED. `salidaReal` is an ISO datetime; omitted = now. */
+  complete: (id: string, salidaReal?: string) =>
+    apiClient.patch<AdminReservation>(`/admin/reservations/${encodeURIComponent(id)}/complete`, { salidaReal }),
 }

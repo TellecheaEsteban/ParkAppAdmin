@@ -57,6 +57,7 @@ create table admin_users (
   id          uuid primary key default gen_random_uuid(),
   name        text not null,
   email       text not null unique,
+  auth0_sub   text unique, -- Auth0 `sub`, linked on first login (AUTH_MODE=auth0)
   status      admin_status not null default 'ACTIVE',
   created_at  timestamptz not null default now()
 );
@@ -133,7 +134,8 @@ create table employees (
   last_name     text not null,
   email         text not null unique,
   phone         text,
-  password_hash text not null, -- scrypt (see ParkAppManager/src/common/password.ts)
+  password_hash text, -- scrypt (see ParkAppManager/src/common/password.ts); dev logins only, null under Auth0
+  auth0_sub     text unique, -- Auth0 `sub`, linked the first time the employee signs in
   role          employee_role not null default 'ATTENDANT',
   status        user_status not null default 'ACTIVE',
   created_at    timestamptz not null default now()

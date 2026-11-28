@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import { Feather } from '@expo/vector-icons'
-import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, Pagination, MonoId, ListRow, DetailField, EmptyState, LoadingBlock, ErrorBlock } from '../components'
+import { Screen, SectionHeader, Card, Badge, Btn, Input, Select, Pagination, MonoId, ListRow, DetailField, EmptyState, LoadingBlock, ErrorBlock, ActionModal } from '../components'
 import { reservationsApi, AdminReservation } from '../api/admin.reservations.api'
 import { useAsync } from '../hooks/useAsync'
 import { useParkingFilter } from '../hooks/useParkingFilter'
@@ -56,7 +56,7 @@ export function ReservationsList({
 }) {
   const { navigate } = useNav()
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ACTIVE')
   const [pageSize, setPageSize] = useState(25)
   const [page, setPage] = useState(1)
 
@@ -180,6 +180,9 @@ export function ParkingNotHonoredTab({ parkingId }: { parkingId: string }) {
 export function ReservationDetailScreen() {
   const { params } = useNav()
   const [approving, setApproving] = useState(false)
+  const [showComplete, setShowComplete] = useState(false)
+  const [completeError, setCompleteError] = useState<string | null>(null)
+  const [completing, setCompleting] = useState(false)
 
   const state = useAsync(() => reservationsApi.getById(params.id), [params.id])
 
@@ -189,6 +192,7 @@ export function ReservationDetailScreen() {
   const r = state.data
   const isProblematic = r.status === 'NOT_HONORED' || r.status === 'NO_SHOW'
   const isPending = r.status === 'PENDING'
+  const isActive = r.status === 'ACTIVE'
   const visibleTimeline = r.timeline ?? []
 
   const approve = async () => {
@@ -198,6 +202,25 @@ export function ReservationDetailScreen() {
       state.reload()
     } finally {
       setApproving(false)
+    }
+  }
+
+  const openComplete = () => {
+    setCompleteError(null)
+    setShowComplete(true)
+  }
+
+  // The exit time is "now" — the backend's default when `salidaReal` is omitted.
+  const complete = async () => {
+    setCompleting(true)
+    try {
+      await reservationsApi.complete(r.id)
+      setShowComplete(false)
+      state.reload()
+    } catch (e) {
+      setCompleteError(e instanceof Error ? e.message : 'No se pudo completar la reserva.')
+    } finally {
+      setCompleting(false)
     }
   }
 
@@ -237,6 +260,9 @@ export function ReservationDetailScreen() {
           <Btn variant="primary" size="sm" disabled={approving} onPress={approve}>
             {approving ? 'Aprobando…' : 'Aprobar reserva'}
           </Btn>
+        )}
+        {isActive && (
+          <Btn variant="primary" size="sm" onPress={openComplete}>Completar reserva</Btn>
         )}
         <Btn variant="secondary" size="sm">Agregar nota</Btn>
         {isProblematic && <Btn variant="primary" size="sm">Crear incidencia</Btn>}
@@ -287,6 +313,15 @@ export function ReservationDetailScreen() {
           <MonoId value={`$${r.price.toLocaleString()}`} />
         </View>
       </Card>
+
+      <ActionModal visible={showComplete} onClose={() => setShowComplete(false)}>
+        <Text style={r_.modalTitle}>¿Estás seguro que quieres completar la reserva del vehículo '{r.vehicle}'?</Text>
+        {completeError && <Text style={r_.error}>{completeError}</Text>}
+        <View style={r_.modalActions}>
+          <Btn variant="secondary" onPress={() => setShowComplete(false)}>Cancelar</Btn>
+          <Btn variant="primary" disabled={completing} onPress={complete}>{completing ? 'Completando…' : 'Completar'}</Btn>
+        </View>
+      </ActionModal>
     </Screen>
   )
 }
@@ -310,6 +345,10 @@ const r_ = StyleSheet.create({
   timelineEvent: { fontSize: 12, fontWeight: '600', color: colors.foreground },
   originChip: { backgroundColor: colors.muted, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 },
   originText: { fontSize: 9, color: colors.mutedForeground },
+
+  modalTitle: { fontSize: 14, fontWeight: '700', color: colors.foreground, marginBottom: 4 },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
+  error: { fontSize: 11, color: colors.red, marginTop: 4 },
 
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
 })

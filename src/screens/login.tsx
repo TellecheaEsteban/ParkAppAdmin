@@ -25,7 +25,18 @@ export function LoginScreen() {
   const submit = async (value: string, pass?: string) => {
     setBusy(true);
     try {
-      await signIn(isAuth0 ? undefined : { email: value, password: pass });
+      await signIn({ email: value, password: pass });
+    } catch {
+      /* error surfaced via context */
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const auth0SignIn = async (signup: boolean) => {
+    setBusy(true);
+    try {
+      await signIn({ signup });
     } catch {
       /* error surfaced via context */
     } finally {
@@ -50,9 +61,15 @@ export function LoginScreen() {
       {isAuth0 ? (
         <Card style={{ padding: 16, gap: 12 }}>
           <Text style={s.lead}>Iniciá sesión para continuar</Text>
-          <Btn variant="primary" disabled={busy} onPress={() => submit("")}>
-            Iniciar sesión con Auth0
+          <Btn variant="primary" disabled={busy} onPress={() => auth0SignIn(false)}>
+            Iniciar sesión
           </Btn>
+          <Btn variant="secondary" disabled={busy} onPress={() => auth0SignIn(true)}>
+            Crear cuenta
+          </Btn>
+          <Text style={s.hint}>
+            Si sos empleado de un estacionamiento, creá tu cuenta con el mismo email que te registró el dueño.
+          </Text>
         </Card>
       ) : (
         <>

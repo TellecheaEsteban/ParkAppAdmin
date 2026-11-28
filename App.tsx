@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView } from 'react-native'
+import { View, Text, Pressable, StyleSheet, Modal, ScrollView, useColorScheme } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons'
@@ -13,7 +13,8 @@ import { useRegisterPushToken } from './src/hooks/useRegisterPushToken'
 import { LoginScreen } from './src/screens/login'
 import { ProfileScreen } from './src/screens/profile'
 import { colors, alpha, MONO } from './src/theme'
-import { MonoId, LoadingBlock, EmptyState } from './src/components'
+import { MonoId, EmptyState, ErrorBlock } from './src/components'
+import { LugoIntro } from './src/brand/LugoIntro'
 
 import { DashboardScreen } from './src/screens/dashboard'
 import { ParkingsScreen, ParkingDetailScreen } from './src/screens/parkings'
@@ -209,6 +210,11 @@ function EmployeeShell() {
 function Root() {
   const { screen, canBack, back, navigate, reset } = useNav()
   const { status, principal } = useAuthOptional()
+  // Lugo intro on app launch only (not on later sign-ins). The admin UI itself is
+  // dark-only, so the intro is dark unless the phone is explicitly in light mode.
+  const systemScheme = useColorScheme()
+  const introScheme = systemScheme === 'light' ? 'light' : 'dark'
+  const [introDone, setIntroDone] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [notifCount, setNotifCount] = useState(0)
@@ -237,12 +243,12 @@ function Root() {
   // "still redirecting" loading state below.
   //
   // Real state, not a ref: the loading gate below reads this value to decide
-  // whether to keep showing `LoadingBlock`. A ref mutated from inside the
+  // whether to keep showing the blank gate. A ref mutated from inside the
   // effect wouldn't re-render Root when it flips to `true` — for a 'single'
   // shape that went unnoticed because the same effect also calls `reset()`,
   // whose own state update incidentally forced the re-render that picked up
   // the ref change; for 'empty' or 'multi' shapes (no `reset()` call) the
-  // gate never got re-evaluated and the app was stuck on `LoadingBlock`
+  // gate never got re-evaluated and the app was stuck on the blank gate
   // forever even after the shape had resolved.
   const [hasAppliedInitialShape, setHasAppliedInitialShape] = useState(false)
   const [lastIdentityKey, setLastIdentityKey] = useState<string | null>(null)
@@ -274,59 +280,85 @@ function Root() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parkingsShape.shape, hasAppliedInitialShape])
 
-  if (status === 'loading') {
-    return <View style={[styles.flex1, { justifyContent: 'center' }]}><LoadingBlock /></View>
-  }
-  if (status === 'unauthenticated') {
-    return (
-      <View style={[styles.flex1, { paddingTop: insets.top + 8 }]}>
-        <LoginScreen />
-      </View>
-    )
-  }
-
-  if (principal?.kind === 'employee') return <EmployeeShell />
-
-  // Still resolving single-vs-multi, or resolved-but-not-yet-redirected —
-  // brief loading state so a single-parking owner never sees a flash of the
-  // stack's default `dashboard` start screen before landing on their parking.
-  if (parkingsShape.status === 'loading' || !hasAppliedInitialShape) {
-    return <View style={[styles.flex1, { justifyContent: 'center' }]}><LoadingBlock /></View>
-  }
-
-  const ScreenComponent = screens[screen]
-  const items = navItemsFor(parkingsShape.shape)
-  const singleParking = parkingsShape.shape?.kind === 'single' ? parkingsShape.shape.parking : null
-  const title = singleParking && screen === 'parking-detail' ? singleParking.name : titleByScreen[screen]
+  // Launch intro as a preloader: the real app renders UNDER it from the first
+  // frame, so auth, the parkings shape and the first screen's own fetches all
+  // run while the animation plays. It lifts once the animation has finished
+  // AND the app knows what to show; if loading outlasts the animation, the
+  // intro holds its last frame. Once lifted it never comes back (later
+  // sign-ins don't replay it).
+  const shapeSettled = parkingsShape.status === 'error' || hasAppliedInitialShape
+  const appReady = status !== 'loading' && (!isAdmin || shapeSettled)
+  const [introGone, setIntroGone] = useState(false)
+  if (!introGone && introDone && appReady) setIntroGone(true)
 
   return (
     <View style={styles.flex1}>
-      <View style={[styles.topbar, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={canBack ? back : () => setDrawerOpen(true)} style={styles.topbarBtn}>
-          <Feather name={canBack ? 'arrow-left' : 'menu'} size={19} color={colors.foreground} />
-        </Pressable>
-        <Text style={styles.topbarTitle} numberOfLines={1}>{title}</Text>
-        <Pressable onPress={() => { setNotifOpen(true); setNotifCount(0) }} style={styles.topbarBtn}>
-          <Feather name="bell" size={18} color={colors.foreground} />
-          {notifCount > 0 && (
-            <View style={styles.notifBadge}>
-              <Text style={styles.notifBadgeText}>{notifCount > 99 ? "+99" : notifCount}</Text>
-            </View>
-          )}
-        </Pressable>
-        <Pressable onPress={() => navigate('profile')} style={styles.topbarBtn}>
-          <Feather name="user" size={18} color={screen === 'profile' ? colors.primary : colors.foreground} />
-        </Pressable>
-      </View>
-
-      <View style={styles.flex1}>
-        <ScreenComponent />
-      </View>
-
-      <Drawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} items={items} />
-      <NotificationsPanel visible={notifOpen} onClose={() => setNotifOpen(false)} />
+      {renderContent()}
+      {!introGone && <LugoIntro scheme={introScheme} onDone={() => setIntroDone(true)} />}
     </View>
   )
+
+  function renderContent() {
+    if (status === 'loading') return null
+    if (status === 'unauthenticated') {
+      return (
+        <View style={[styles.flex1, { paddingTop: insets.top + 8 }]}>
+          <LoginScreen />
+        </View>
+      )
+    }
+
+    if (principal?.kind === 'employee') return <EmployeeShell />
+
+    // Still resolving single-vs-multi, or resolved-but-not-yet-redirected —
+    // brief blank frame so a single-parking owner never sees a flash of the
+    // stack's default `dashboard` start screen before landing on their parking.
+    // A failed lookup gets a retry instead of an endless blank screen.
+    if (parkingsShape.status === 'error') {
+      return (
+        <View style={[styles.flex1, { justifyContent: 'center' }]}>
+          <ErrorBlock message={parkingsShape.error ?? ''} onRetry={parkingsShape.reload} />
+        </View>
+      )
+    }
+    if (parkingsShape.status === 'loading' || !hasAppliedInitialShape) {
+      return <View style={styles.flex1} />
+    }
+
+    const ScreenComponent = screens[screen]
+    const items = navItemsFor(parkingsShape.shape)
+    const singleParking = parkingsShape.shape?.kind === 'single' ? parkingsShape.shape.parking : null
+    const title = singleParking && screen === 'parking-detail' ? singleParking.name : titleByScreen[screen]
+
+    return (
+      <View style={styles.flex1}>
+        <View style={[styles.topbar, { paddingTop: insets.top + 8 }]}>
+          <Pressable onPress={canBack ? back : () => setDrawerOpen(true)} style={styles.topbarBtn}>
+            <Feather name={canBack ? 'arrow-left' : 'menu'} size={19} color={colors.foreground} />
+          </Pressable>
+          <Text style={styles.topbarTitle} numberOfLines={1}>{title}</Text>
+          <Pressable onPress={() => { setNotifOpen(true); setNotifCount(0) }} style={styles.topbarBtn}>
+            <Feather name="bell" size={18} color={colors.foreground} />
+            {notifCount > 0 && (
+              <View style={styles.notifBadge}>
+                <Text style={styles.notifBadgeText}>{notifCount > 99 ? "+99" : notifCount}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable onPress={() => navigate('profile')} style={styles.topbarBtn}>
+            <Feather name="user" size={18} color={screen === 'profile' ? colors.primary : colors.foreground} />
+          </Pressable>
+        </View>
+
+        <View style={styles.flex1}>
+          <ScreenComponent />
+        </View>
+
+        <Drawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} items={items} />
+        <NotificationsPanel visible={notifOpen} onClose={() => setNotifOpen(false)} />
+      </View>
+    )
+  }
 }
 
 export default function App() {

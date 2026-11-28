@@ -24,9 +24,15 @@ export const ENV = {
       : process.env.EXPO_PUBLIC_API_URL_LOCAL) || process.env.EXPO_PUBLIC_API_URL,
   ),
   // Which AuthProvider backs useAuth(). "dev" talks to /admin/auth/login;
-  // "auth0" uses the (stubbed) Auth0 provider. Keep in sync with the backend's
-  // AUTH_MODE.
+  // "auth0" uses Auth0 Universal Login (src/auth/providers/auth0.ts). Keep in
+  // sync with the backend's AUTH_MODE.
   authMode: (process.env.EXPO_PUBLIC_AUTH_MODE === "auth0" ? "auth0" : "dev") as AuthMode,
+  // auth0 only. Domain = tenant host without https:// (also read by
+  // app.config.js at prebuild); audience = the API Identifier, which must match
+  // the backend's AUTH0_AUDIENCE.
+  auth0Domain: (process.env.EXPO_PUBLIC_AUTH0_DOMAIN ?? "").trim(),
+  auth0ClientId: (process.env.EXPO_PUBLIC_AUTH0_CLIENT_ID ?? "").trim(),
+  auth0Audience: (process.env.EXPO_PUBLIC_AUTH0_AUDIENCE ?? "").trim(),
   // dev only: email the app auto-signs-in as on launch (skip to see the login
   // screen). Ignored when authMode is "auth0".
   devAdminEmail: process.env.EXPO_PUBLIC_DEV_ADMIN_EMAIL ?? "",
