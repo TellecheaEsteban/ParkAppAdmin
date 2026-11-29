@@ -16,7 +16,11 @@ interface AuthValue {
   error: string | null
   signIn: (args?: SignInArgs) => Promise<void>
   signOut: () => Promise<void>
+  /** Present only when the provider supports it (auth0). */
+  resetPassword?: (email: string) => Promise<void>
 }
+
+const resetPassword = provider.resetPassword?.bind(provider)
 
 const Ctx = createContext<AuthValue>({} as AuthValue)
 
@@ -68,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <Ctx.Provider value={{ status, principal, error, signIn, signOut }}>
+    <Ctx.Provider value={{ status, principal, error, signIn, signOut, resetPassword }}>
       {children}
     </Ctx.Provider>
   )

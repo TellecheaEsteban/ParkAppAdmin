@@ -14,7 +14,7 @@ import {
 } from "../components";
 import { parkingsApi, FinanceTotals } from "../api/admin.parkings.api";
 import { useAsync } from "../hooks/useAsync";
-import { colors, alpha } from "../theme";
+import { colors, alpha, themedStyles } from "../theme";
 
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -257,7 +257,7 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
   );
 }
 
-const f_ = StyleSheet.create({
+const f_ = themedStyles(() => StyleSheet.create({
   sectionLabel: { fontSize: 11, fontWeight: "700", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
   hint: { fontSize: 11, color: colors.mutedForeground, marginTop: 2 },
   error: { fontSize: 11, color: colors.red, marginTop: 4 },
@@ -281,4 +281,4 @@ const f_ = StyleSheet.create({
   amount: { fontSize: 13, fontWeight: "600", color: colors.emerald },
   modalTitle: { fontSize: 14, fontWeight: "700", color: colors.foreground },
   modalActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 16 },
-});
+}));

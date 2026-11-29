@@ -6,7 +6,7 @@ import { penaltiesApi, PenaltyRule } from '../api/admin.penalties.api'
 import { useAsync } from '../hooks/useAsync'
 import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useNav } from '../nav'
-import { colors, alpha } from '../theme'
+import { colors, alpha, themedStyles } from '../theme'
 
 const waiveReasons = [
   { value: '', label: 'Seleccionar motivo' },
@@ -176,7 +176,7 @@ export function PenaltyDetailScreen() {
   )
 }
 
-const pn = StyleSheet.create({
+const pn = themedStyles(() => StyleSheet.create({
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
   statBox: { flexGrow: 1, flexBasis: '47%', padding: 14, borderRadius: 8, borderWidth: 1 },
   statCount: { fontSize: 20, fontWeight: '700' },
@@ -201,4 +201,4 @@ const pn = StyleSheet.create({
   modalTitle: { fontSize: 14, fontWeight: '700', color: colors.foreground },
   fieldLabelBlock: { fontSize: 11, color: colors.mutedForeground, marginBottom: 6 },
   modalActions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 16 },
-})
+}))

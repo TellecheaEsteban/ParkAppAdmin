@@ -21,6 +21,12 @@ export interface AuthProvider {
 
   /** Clear the stored session (and, for Auth0, the IdP session). */
   signOut(): Promise<void>
+
+  /**
+   * Sends a password-reset email. Only providers with real passwords
+   * implement it (auth0); the login screen hides the option otherwise.
+   */
+  resetPassword?(email: string): Promise<void>
 }
 
 export interface SignInArgs {

@@ -1,7 +1,10 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
 // Same in-memory screen-stack pattern as ParkApp's src/nav.tsx — no react-navigation.
+// The bottom tab bar (App.tsx) resets the stack to a tab's root screen; detail
+// screens are pushed on top, so `root` tells which tab is active.
 export type Screen =
+  | 'home'
   | 'dashboard'
   | 'parkings' | 'parking-detail'
   | 'users' | 'user-detail'
@@ -17,6 +20,8 @@ type Params = Record<string, unknown>
 type NavCtx = {
   screen: Screen
   params: Params
+  /** The bottom of the stack, i.e. the tab the user is in. */
+  root: Screen
   navigate: (s: Screen, p?: Params) => void
   back: () => void
   canBack: boolean
@@ -26,10 +31,8 @@ type NavCtx = {
 const Ctx = createContext<NavCtx>({} as NavCtx)
 
 export function NavProvider({ children }: { children: ReactNode }) {
-  // Default landing screen — overridden by Root()'s single-parking redirect
-  // when the caller owns exactly one parking (see useOwnParkingsShape).
   const [stack, setStack] = useState<Array<{ screen: Screen; params: Params }>>([
-    { screen: 'parkings', params: {} },
+    { screen: 'home', params: {} },
   ])
 
   const navigate = (screen: Screen, params: Params = {}) =>
@@ -44,7 +47,7 @@ export function NavProvider({ children }: { children: ReactNode }) {
   const cur = stack[stack.length - 1]
 
   return (
-    <Ctx.Provider value={{ screen: cur.screen, params: cur.params, navigate, back, canBack: stack.length > 1, reset }}>
+    <Ctx.Provider value={{ screen: cur.screen, params: cur.params, root: stack[0].screen, navigate, back, canBack: stack.length > 1, reset }}>
       {children}
     </Ctx.Provider>
   )

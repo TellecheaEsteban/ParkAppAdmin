@@ -37,7 +37,13 @@ export const auth0AuthProvider: AuthProvider = {
         // Auth0 session (otherwise it silently reuses the last account, e.g. a
         // Google one, and "Crear cuenta" can't register a different email).
         // screen_hint=signup opens it on the sign-up form.
-        additionalParameters: args?.signup ? { prompt: 'login', screen_hint: 'signup' } : { prompt: 'login' },
+        // ui_locales=es: Spanish regardless of the phone's browser language
+        // (Spanish must be enabled in Auth0 > Settings > Languages).
+        additionalParameters: {
+          prompt: 'login',
+          ui_locales: 'es',
+          ...(args?.signup ? { screen_hint: 'signup' } : {}),
+        },
       })
       await auth0.credentialsManager.saveCredentials(credentials)
     } catch (e) {
@@ -67,5 +73,12 @@ export const auth0AuthProvider: AuthProvider = {
       /* cancelled or offline — still clear the local session below */
     }
     await auth0.credentialsManager.clearCredentials()
+  },
+
+  async resetPassword(email: string): Promise<void> {
+    // POST /dbconnections/change_password — Auth0 emails a reset link. It
+    // succeeds for unknown emails too (no account enumeration), so the UI
+    // must not claim the account exists.
+    await getAuth0().auth.resetPassword({ email, connection: ENV.auth0DbConnection })
   },
 }

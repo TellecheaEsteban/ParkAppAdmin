@@ -102,6 +102,25 @@ Then point `android/app/build.gradle`'s `signingConfigs.release` /
 keystore or its passwords). Debug builds are signed automatically with the
 Android debug key and need no setup.
 
+### Build with EAS and test on the emulator
+
+EAS builds the APK in the cloud with the `preview` profile in `eas.json`
+(Render backend, Auth0). Auth0 and MapTiler values come from the EAS
+`preview` environment variables on expo.dev, not from `.env`.
+
+```bash
+npx eas-cli build --platform android --profile preview   # build (10–20 min)
+npm run emulator:latest   # start the emulator, install the latest preview build, open the app
+npm run emulator          # just start the emulator and open the installed app
+```
+
+- Pick another emulator with `npm run emulator -- --avd <name>` or `EMULATOR_AVD=<name>`
+  (default: the first one in Android Studio's Device Manager).
+- If the app on the emulator was signed with a different key (e.g. installed
+  with `npx expo run:android`), the install fails with a signature mismatch.
+  `npm run emulator:latest -- --reinstall` uninstalls it first — this clears
+  the app's data on the emulator.
+
 ---
 
 ## Running with Docker

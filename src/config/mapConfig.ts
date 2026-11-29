@@ -8,8 +8,8 @@
 import type { StyleSpecification } from "@maplibre/maplibre-react-native"
 import { ENV } from "./env"
 
-// This backoffice has no theme toggle — every map is rendered dark.
-export type MapTheme = "dark"
+// Follows the app's light/dark scheme (src/theme.tsx).
+export type MapTheme = "light" | "dark"
 
 export const MAP_CONFIG = {
   provider: ENV.mapProvider,
@@ -23,15 +23,14 @@ export const MAP_CONFIG = {
   nearbyZoom: 16,
 }
 
-// Recolors on top of the MapTiler base style so the map matches this app's own
-// surfaces instead of MapTiler's stock palette. Values are ParkAppAdmin's dark
-// design tokens (see src/theme.tsx): flat card-gray background, primary-blue
-// buildings, muted green/water.
+// Recolors on top of the MapTiler base style so the map matches the app's own
+// surfaces (Lugo "Índigo noche" tokens, see src/theme.tsx) instead of MapTiler's
+// stock palette: flat background, indigo buildings, muted green/water.
 export const MAP_STYLE_OVERRIDES = {
-  buildingColor: "#4F8EF7",
-  backgroundColor: { dark: "#0D1525" } as Record<MapTheme, string>,
-  greenColor: { dark: "#1F3A2C" } as Record<MapTheme, string>,
-  waterColor: { dark: "#15304A" } as Record<MapTheme, string>,
+  buildingColor: { light: "#DCDAF5", dark: "#2A2650" } as Record<MapTheme, string>,
+  backgroundColor: { light: "#F1F0FC", dark: "#15122E" } as Record<MapTheme, string>,
+  greenColor: { light: "#D6ECDB", dark: "#1B3328" } as Record<MapTheme, string>,
+  waterColor: { light: "#C9DBF5", dark: "#1A2A4A" } as Record<MapTheme, string>,
 }
 
 // Landcover/globallandcover layer ids that represent green/vegetated ground
@@ -39,10 +38,15 @@ export const MAP_STYLE_OVERRIDES = {
 // also carries non-green classes (Glacier, Sand) that should stay gray.
 const GREEN_LAYER_IDS = new Set(["meadow", "scrub", "crop", "forest", "wood", "grass"])
 
-/** Builds the MapTiler style JSON URL. Empty when the provider is not configured. */
-export function buildMapStyleUrl(): string {
+/**
+ * Builds the MapTiler style JSON URL. Empty when the provider is not configured.
+ * The configured style is the dark one (e.g. "streets-v2-dark"); light mode uses
+ * its light sibling ("streets-v2") so labels and roads have the right contrast.
+ */
+export function buildMapStyleUrl(theme: MapTheme = "dark"): string {
   if (MAP_CONFIG.provider !== "maptiler" || !MAP_CONFIG.maptilerApiKey) return ""
-  return `https://api.maptiler.com/maps/${MAP_CONFIG.maptilerStyle}/style.json?key=${MAP_CONFIG.maptilerApiKey}`
+  const style = theme === "light" ? MAP_CONFIG.maptilerStyle.replace(/-dark$/, "") : MAP_CONFIG.maptilerStyle
+  return `https://api.maptiler.com/maps/${style}/style.json?key=${MAP_CONFIG.maptilerApiKey}`
 }
 
 // NOTE: MapTiler's Static Maps API (a plain PNG URL, ideal for a preview inside a
@@ -128,7 +132,7 @@ export async function fetchThemedMapStyle(styleUrl: string, theme: MapTheme): Pr
         return { ...layer, paint: { ...layer.paint, "background-color": backgroundColor } }
       }
       if (layer.type === "fill" && layer["source-layer"] === "building") {
-        return { ...layer, paint: { ...layer.paint, "fill-color": MAP_STYLE_OVERRIDES.buildingColor } }
+        return { ...layer, paint: { ...layer.paint, "fill-color": MAP_STYLE_OVERRIDES.buildingColor[theme] } }
       }
       if (layer.type === "fill" && GREEN_LAYER_IDS.has(layer.id.toLowerCase())) {
         return { ...layer, paint: { ...layer.paint, "fill-color": greenColor } }

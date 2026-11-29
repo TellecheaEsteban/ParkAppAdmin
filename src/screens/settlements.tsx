@@ -6,7 +6,7 @@ import { settlementsApi } from '../api/admin.settlements.api'
 import { useAsync } from '../hooks/useAsync'
 import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useNav } from '../nav'
-import { colors, alpha } from '../theme'
+import { colors, alpha, themedStyles } from '../theme'
 
 const payMethods = [
   { value: '', label: 'Seleccionar método' },
@@ -144,7 +144,7 @@ export function SettlementDetailScreen() {
   )
 }
 
-const st = StyleSheet.create({
+const st = themedStyles(() => StyleSheet.create({
   statGrid: { gap: 10, marginBottom: 16 },
   statBox: { padding: 14, borderRadius: 8, borderWidth: 1 },
   statValue: { fontSize: 20, fontWeight: '700' },
@@ -170,4 +170,4 @@ const st = StyleSheet.create({
   modalTitle: { fontSize: 14, fontWeight: '700', color: colors.foreground },
   fieldLabelBlock: { fontSize: 11, color: colors.mutedForeground },
   modalActions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 16 },
-})
+}))

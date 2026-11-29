@@ -6,31 +6,33 @@
 import { type ReactNode, useState } from 'react'
 import {
   View, Text, Pressable, TextInput, StyleSheet, Modal as RNModal,
-  ScrollView, Switch, ActivityIndicator,
+  ScrollView, Switch, ActivityIndicator, RefreshControl,
 } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { Feather } from '@expo/vector-icons'
-import { colors, alpha, MONO } from './theme'
+import { colors, alpha, MONO, themedStyles } from './theme'
 
 // ---------------------------------------------------------------------------
 // Badge — status pill. Variant mapping ported from ui.tsx's variantFromStatus.
 // ---------------------------------------------------------------------------
-type BadgeVariant = 'active' | 'pending' | 'suspended' | 'blocked' | 'completed' | 'cancelled' | 'not_honored' | 'no_show' | 'open' | 'in_progress' | 'resolved' | 'closed' | 'paid' | 'waived' | 'disputed' | 'draft' | 'default'
+type BadgeVariant = 'active' | 'pending' | 'suspended' | 'blocked' | 'completed' | 'cancelled' | 'rejected' | 'not_honored' | 'no_show' | 'open' | 'in_progress' | 'resolved' | 'closed' | 'paid' | 'waived' | 'disputed' | 'draft' | 'default'
 
-const badgeColors: Record<BadgeVariant, string> = {
+// A function, not a constant: `colors` must be read at render time to follow the theme.
+const badgeColor = (v: BadgeVariant): string => ({
   active: colors.emerald, completed: colors.emerald, paid: colors.emerald, resolved: colors.emerald,
   pending: colors.amber, open: colors.amber,
   in_progress: colors.blue,
   draft: colors.slate, default: colors.slate,
-  suspended: colors.red, blocked: colors.red, not_honored: colors.red,
+  suspended: colors.red, blocked: colors.red, not_honored: colors.red, rejected: colors.red,
   no_show: colors.orange, disputed: colors.orange,
   cancelled: colors.slate, closed: colors.slate,
   waived: colors.purple,
-}
+})[v]
 
 const badgeLabels: Record<string, string> = {
   ACTIVE: 'Activo', PENDING_APPROVAL: 'Pend. Aprobación', SUSPENDED: 'Suspendido',
   BLOCKED: 'Bloqueado', COMPLETED: 'Completada', CANCELLED: 'Cancelada',
+  REJECTED: 'Rechazada', CONFIRMED: 'Confirmada',
   NOT_HONORED: 'No honrada', NO_SHOW: 'No-show', OPEN: 'Abierta',
   IN_PROGRESS: 'En curso', RESOLVED: 'Resuelta', CLOSED: 'Cerrada',
   PAID: 'Pagada', WAIVED: 'Perdonada', DISPUTED: 'Disputada',
@@ -48,7 +50,8 @@ function variantFromStatus(status: string): BadgeVariant {
     OPEN: 'open', IN_PROGRESS: 'in_progress', WAITING_USER: 'in_progress',
     WAITING_PARKING: 'in_progress', DRAFT: 'draft', SUSPENDED: 'suspended',
     BLOCKED: 'blocked', NOT_HONORED: 'not_honored', NO_SHOW: 'no_show',
-    CANCELLED: 'cancelled', CLOSED: 'closed', WAIVED: 'waived', DISPUTED: 'disputed',
+    CANCELLED: 'cancelled', REJECTED: 'rejected', CLOSED: 'closed', WAIVED: 'waived', DISPUTED: 'disputed',
+    CONFIRMED: 'in_progress',
     HIGH: 'suspended', MEDIUM: 'pending', LOW: 'active',
   }
   return map[status] ?? 'default'
@@ -56,7 +59,7 @@ function variantFromStatus(status: string): BadgeVariant {
 
 export function Badge({ status, label }: { status: string; label?: string }) {
   const variant = variantFromStatus(status)
-  const c = badgeColors[variant]
+  const c = badgeColor(variant)
   const display = label ?? badgeLabels[status] ?? status
   return (
     <View style={[s.badge, { backgroundColor: alpha(c, 15), borderColor: alpha(c, 30) }]}>
@@ -72,13 +75,20 @@ export function Card({ children, style }: { children: ReactNode; style?: object 
   return <View style={[s.card, style]}>{children}</View>
 }
 
-export function Screen({ children, scrollEnabled = true }: { children: ReactNode; scrollEnabled?: boolean }) {
+export function Screen({ children, scrollEnabled = true, refreshing, onRefresh }: {
+  children: ReactNode; scrollEnabled?: boolean
+  /** Pull-to-refresh: pass both. */
+  refreshing?: boolean; onRefresh?: () => void
+}) {
   return (
     <ScrollView
       style={s.screen}
       contentContainerStyle={s.screenContent}
       showsVerticalScrollIndicator={false}
       scrollEnabled={scrollEnabled}
+      refreshControl={onRefresh ? (
+        <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.card} />
+      ) : undefined}
     >
       {children}
     </ScrollView>
@@ -110,7 +120,7 @@ export function Btn({ children, variant = 'primary', size = 'md', onPress, disab
   onPress?: () => void; disabled?: boolean; style?: object
 }) {
   const variants: Record<BtnVariant, { bg: string; border: string; text: string }> = {
-    primary: { bg: colors.primary, border: colors.primary, text: '#fff' },
+    primary: { bg: colors.primary, border: colors.primary, text: colors.primaryForeground },
     secondary: { bg: 'transparent', border: colors.border, text: colors.foreground },
     danger: { bg: alpha(colors.red, 10), border: alpha(colors.red, 25), text: colors.red },
     warning: { bg: alpha(colors.amber, 12), border: alpha(colors.amber, 30), text: colors.amber },
@@ -485,39 +495,40 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
   )
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { padding: 16, paddingBottom: 40 },
 
-  badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, borderWidth: 1 },
-  badgeText: { fontSize: 11, fontWeight: '500', fontFamily: MONO },
+  badge: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  badgeText: { fontSize: 11, fontWeight: '700' },
 
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
+  // Shapes follow lugo-web: rounded-2xl surfaces, rounded-xl controls, 44px+ touch targets.
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
 
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16, gap: 12 },
-  h1: { fontSize: 20, fontWeight: '600', color: colors.foreground },
-  subtitle: { fontSize: 13, color: colors.mutedForeground, marginTop: 2 },
+  h1: { fontSize: 24, fontWeight: '800', color: colors.foreground, letterSpacing: -0.3 },
+  subtitle: { fontSize: 14, color: colors.mutedForeground, marginTop: 2 },
 
   monoId: { fontFamily: MONO, fontSize: 12, color: colors.mutedForeground },
 
-  btn: { borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontWeight: '600' },
+  btn: { borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  btnText: { fontWeight: '700' },
 
   input: {
-    backgroundColor: colors.muted, borderWidth: 1, borderColor: colors.border, borderRadius: 6,
-    paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.foreground,
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12,
+    paddingHorizontal: 14, minHeight: 48, fontSize: 15, color: colors.foreground,
   },
-  inputRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
-  inputText: { fontSize: 14, color: colors.foreground, paddingVertical: 10 },
+  inputRow: { flexDirection: 'row', alignItems: 'center' },
+  inputText: { fontSize: 15, color: colors.foreground, minHeight: 48 },
 
   select: {
-    backgroundColor: colors.muted, borderWidth: 1, borderColor: colors.border, borderRadius: 6,
-    paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12,
+    paddingHorizontal: 14, minHeight: 48, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', gap: 8, minWidth: 140,
   },
-  selectText: { fontSize: 13, color: colors.foreground, flexShrink: 1 },
+  selectText: { fontSize: 14, color: colors.foreground, flexShrink: 1 },
 
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', alignItems: 'center', padding: 20 },
   optionSheet: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, maxHeight: 360, width: '100%', maxWidth: 400 },
   optionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   optionText: { fontSize: 14, color: colors.foreground },
@@ -582,4 +593,4 @@ const s = StyleSheet.create({
 
   progressTrack: { height: 5, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
-})
+}))

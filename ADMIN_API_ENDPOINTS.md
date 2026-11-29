@@ -175,6 +175,7 @@ assignments. `?parkingId` narrows the list to one.
 | GET | `/admin/reservations` (`?search&status&parkingId`) | `AdminReservation[]` |
 | GET | `/admin/reservations/:id` | `AdminReservationDetail` (adds `timeline`) |
 | PATCH | `/admin/reservations/:id/approve` | `AdminReservation` |
+| PATCH | `/admin/reservations/:id/reject` (body `{ reason? }`) | `AdminReservation` |
 | PATCH | `/admin/reservations/:id/complete` (body `{ salidaReal? }`) | `AdminReservation` |
 
 `:id` is the display code (`#82731`); the app sends it URL-encoded. `approve`
@@ -183,10 +184,14 @@ moves a `PENDING` reservation to `CONFIRMED` (400 if not pending); allowed for
 reservation's parking is out of scope. `complete` moves an `ACTIVE`
 reservation to `COMPLETED` and sets `salidaReal` (ISO datetime, defaults to now;
 400 if not active or not after the entry), same scope rules as `approve`.
+`reject` moves a `PENDING` reservation to `REJECTED` (400 if not pending), same
+scope rules; the optional `reason` (max 500 chars) is kept in the audit log. A
+rejected reservation no longer holds a spot (availability only counts
+`PENDING`/`CONFIRMED`/`ACTIVE`).
 These are the only reservations writes, and the only endpoints (besides
 `auth/me`) an `employee` principal may use.
 
-Lifecycle: `PENDING` → (approve) `CONFIRMED` → (automatic once `entradaPrevista`
+Lifecycle: `PENDING` → (reject) `REJECTED`, or `PENDING` → (approve) `CONFIRMED` → (automatic once `entradaPrevista`
 has passed) `ACTIVE` → (complete) `COMPLETED`. There's no scheduler: the
 CONFIRMED → ACTIVE sweep runs at the start of every reservations read and of the
 dashboard / parking reads that count `ACTIVE`, logging an `ACTIVE` event with

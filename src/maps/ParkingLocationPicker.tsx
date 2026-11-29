@@ -17,7 +17,7 @@ import {
 } from "@maplibre/maplibre-react-native"
 import { Feather } from "@expo/vector-icons"
 import { LoadingBlock, ErrorBlock } from "../components"
-import { colors, alpha } from "../theme"
+import { colors, alpha, themedStyles, getActiveScheme } from "../theme"
 import { MAP_CONFIG, buildMapStyleUrl, fetchThemedMapStyle } from "../config/mapConfig"
 import { LocationPinMarker } from "./components/LocationPinMarker"
 import { UserLocationMarker } from "./components/UserLocationMarker"
@@ -36,7 +36,7 @@ export function ParkingLocationPicker({
    *  any parent ScrollView so the gesture moves the map, not the form. */
   onInteractionChange?: (busy: boolean) => void
 }) {
-  const styleUrl = buildMapStyleUrl()
+  const styleUrl = buildMapStyleUrl(getActiveScheme())
 
   // Not configured (no MapTiler key) is a distinct, immediate state — never
   // attempt to mount <Map> without a style URL.
@@ -75,7 +75,7 @@ export function ParkingLocationPreview({
   height: number
   onPress: () => void
 }) {
-  const styleUrl = buildMapStyleUrl()
+  const styleUrl = buildMapStyleUrl(getActiveScheme())
   const [spec, setSpec] = useState<StyleSpecification | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -84,7 +84,7 @@ export function ParkingLocationPreview({
     let cancelled = false
     setSpec(null)
     setFailed(false)
-    fetchThemedMapStyle(styleUrl, "dark")
+    fetchThemedMapStyle(styleUrl, getActiveScheme())
       .then((s) => !cancelled && setSpec(s))
       .catch(() => !cancelled && setFailed(true))
     return () => {
@@ -170,7 +170,7 @@ function MapLibreView({
     let cancelled = false
     setMapStyleSpec(null)
     setMapReady(false)
-    fetchThemedMapStyle(styleUrl, "dark")
+    fetchThemedMapStyle(styleUrl, getActiveScheme())
       .then((spec) => {
         if (!cancelled) setMapStyleSpec(spec)
       })
@@ -313,7 +313,7 @@ function MapLibreView({
   )
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => StyleSheet.create({
   flex1: { flex: 1 },
   container: { flex: 1, position: "relative", overflow: "hidden" },
   previewWrap: {
@@ -362,4 +362,4 @@ const s = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
   },
-})
+}))

@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { Screen, SectionHeader, Tabs, StatCard, Card, Badge, LoadingBlock, ErrorBlock } from '../components'
-import { colors, alpha } from '../theme'
+import { colors, alpha, themedStyles } from '../theme'
 import { dashboardApi, ExecutiveDashboard, OperationalDashboard } from '../api/admin.dashboard.api'
 import { useAsync } from '../hooks/useAsync'
 import { useParkingFilter } from '../hooks/useParkingFilter'
 
 type StatColor = 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'teal'
-const stateColor: Record<string, string> = { emerald: colors.emerald, amber: colors.amber, red: colors.red, orange: colors.orange }
+// Read at render time so it follows the theme.
+const stateColor = (k: string): string => ({ emerald: colors.emerald, amber: colors.amber, red: colors.red, orange: colors.orange } as Record<string, string>)[k] ?? colors.slate
 
-function ExecutiveDashboardView({ d }: { d: ExecutiveDashboard }) {
+export function ExecutiveDashboardView({ d }: { d: ExecutiveDashboard }) {
   return (
     <View style={{ gap: 16 }}>
       <View style={ds.grid}>
@@ -54,8 +55,8 @@ function OperationalDashboardView({ d }: { d: OperationalDashboard }) {
         <Text style={ds.cardTitle}>Estado de parkings</Text>
         <View style={ds.grid}>
           {d.parkingStates.map(st => (
-            <View key={st.label} style={[ds.stateBox, { backgroundColor: alpha(stateColor[st.color], 10), borderColor: alpha(stateColor[st.color], 20) }]}>
-              <Text style={[ds.stateCount, { color: stateColor[st.color] }]}>{st.count}</Text>
+            <View key={st.label} style={[ds.stateBox, { backgroundColor: alpha(stateColor(st.color), 10), borderColor: alpha(stateColor(st.color), 20) }]}>
+              <Text style={[ds.stateCount, { color: stateColor(st.color) }]}>{st.count}</Text>
               <Text style={ds.stateLabel}>{st.label}</Text>
             </View>
           ))}
@@ -118,7 +119,7 @@ export function DashboardScreen() {
   )
 }
 
-const ds = StyleSheet.create({
+const ds = themedStyles(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cardTitle: { fontSize: 13, fontWeight: '600', color: colors.foreground, marginBottom: 12 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
@@ -135,4 +136,4 @@ const ds = StyleSheet.create({
   serviceBox: { flexGrow: 1, flexBasis: '47%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 8, borderWidth: 1 },
   serviceDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.emerald },
   serviceLabel: { fontSize: 12, color: colors.foreground },
-})
+}))

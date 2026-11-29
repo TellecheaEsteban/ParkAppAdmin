@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { View, Text, StyleSheet, Pressable, Alert } from 'react-native'
 import { Feather } from '@expo/vector-icons'
-import { Screen, SectionHeader, Card, Tabs, Btn } from '../components'
+import { Screen, SectionHeader, Card, Tabs, Btn, LoadingBlock, ErrorBlock } from '../components'
+import { dashboardApi } from '../api/admin.dashboard.api'
+import { useAsync } from '../hooks/useAsync'
+import { ExecutiveDashboardView } from './dashboard'
 import { reportsApi } from '../api/admin.reports.api'
 import { useParkingFilter } from '../hooks/useParkingFilter'
-import { colors } from '../theme'
+import { colors, themedStyles } from '../theme'
 
 type Period = 'day' | 'week' | 'month'
 
@@ -43,7 +46,19 @@ function describe(date: Date, period: Period): { label: string; isCurrentOrFutur
   return { label: `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, isCurrentOrFuture: sel >= cur }
 }
 
+// KPIs of features that are no longer in the app's menu.
+const HIDDEN_KPIS = /penalizaci|incidencia|liquidaci/i
+
+/** Métricas: the owner's KPIs (optionally for one parking). */
+function MetricsBody({ parkingId }: { parkingId?: string }) {
+  const state = useAsync(() => dashboardApi.executive(parkingId), [parkingId])
+  if (state.status === 'loading') return <LoadingBlock />
+  if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
+  return <ExecutiveDashboardView d={{ ...state.data, kpis: state.data.kpis.filter(k => !HIDDEN_KPIS.test(k.label)) }} />
+}
+
 export function ReportsScreen() {
+  const [view, setView] = useState('Métricas')
   const [tab, setTab] = useState('Diario')
   const [date, setDate] = useState(todayUtc())
   const [busy, setBusy] = useState<'download' | 'share' | null>(null)
@@ -102,9 +117,11 @@ export function ReportsScreen() {
 
   return (
     <Screen>
-      <SectionHeader title="Reportes" subtitle="Descargá un CSV con el resumen del período" />
-      <Tabs tabs={Object.keys(PERIOD_TABS)} active={tab} onChange={(t) => { setTab(t); setDate(todayUtc()) }} />
+      <SectionHeader title="Reportes" subtitle={view === 'Métricas' ? 'Cómo vienen tus cocheras' : 'Descargá un CSV con el resumen del período'} />
+      <Tabs tabs={['Métricas', 'Descargar']} active={view} onChange={setView} />
       {parkingFilter && <View style={{ marginBottom: 12 }}>{parkingFilter}</View>}
+      {view === 'Métricas' ? <MetricsBody parkingId={parkingId} /> : (<>
+      <Tabs tabs={Object.keys(PERIOD_TABS)} active={tab} onChange={(t) => { setTab(t); setDate(todayUtc()) }} />
 
       <Card style={{ padding: 16, gap: 14 }}>
         <Text style={rp.sectionLabel}>Período</Text>
@@ -133,14 +150,15 @@ export function ReportsScreen() {
           {busy === 'share' ? 'Preparando…' : 'Compartir reporte'}
         </Btn>
       </Card>
+      </>)}
     </Screen>
   )
 }
 
-const rp = StyleSheet.create({
+const rp = themedStyles(() => StyleSheet.create({
   sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5 },
   pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
   pickerBtn: { padding: 6, borderRadius: 8 },
   pickerText: { fontSize: 15, fontWeight: '600', color: colors.foreground, minWidth: 190, textAlign: 'center' },
   hint: { fontSize: 11, color: colors.mutedForeground },
-})
+}))

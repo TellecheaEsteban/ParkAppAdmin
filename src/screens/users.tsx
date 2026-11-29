@@ -12,7 +12,7 @@ import { useParkingFilter } from '../hooks/useParkingFilter'
 import { useAuth } from '../auth/context'
 import { useNav } from '../nav'
 import { ENV } from '../config/env'
-import { colors, alpha } from '../theme'
+import { colors, alpha, themedStyles } from '../theme'
 
 const roleLabel: Record<string, string> = { MANAGER: 'Encargado', ATTENDANT: 'Operario' }
 const roleOptions = [
@@ -299,7 +299,7 @@ function EmployeeFormModal({ visible, employee, onClose, onSaved }: {
   )
 }
 
-const u_ = StyleSheet.create({
+const u_ = themedStyles(() => StyleSheet.create({
   filters: { flexDirection: 'row', gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   parkingFilterRow: { paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
@@ -320,4 +320,4 @@ const u_ = StyleSheet.create({
   modalActions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 16 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   checkLabel: { fontSize: 13, color: colors.foreground },
-})
+}))

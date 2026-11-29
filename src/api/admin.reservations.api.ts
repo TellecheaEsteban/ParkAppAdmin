@@ -34,6 +34,9 @@ export const reservationsApi = {
   approve: (id: string) =>
     apiClient.patch<AdminReservation>(`/admin/reservations/${encodeURIComponent(id)}/approve`, {}),
 
+  reject: (id: string, reason?: string) =>
+    apiClient.patch<AdminReservation>(`/admin/reservations/${encodeURIComponent(id)}/reject`, { reason }),
+
   /** ACTIVE -> COMPLETED. `salidaReal` is an ISO datetime; omitted = now. */
   complete: (id: string, salidaReal?: string) =>
     apiClient.patch<AdminReservation>(`/admin/reservations/${encodeURIComponent(id)}/complete`, { salidaReal }),

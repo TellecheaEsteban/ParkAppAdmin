@@ -39,7 +39,7 @@ import { useAsync } from "../hooks/useAsync";
 import { useOwnParkingsShape } from "../hooks/useOwnParkingsShape";
 import { useAuth } from "../auth/context";
 import { useNav } from "../nav";
-import { colors, alpha, MONO } from "../theme";
+import { colors, alpha, MONO, themedStyles } from "../theme";
 
 const statusOptions = [
   { value: "", label: "Todos los estados" },
@@ -1145,7 +1145,7 @@ export function ParkingDetailScreen() {
   );
 }
 
-const p_ = StyleSheet.create({
+const p_ = themedStyles(() => StyleSheet.create({
   statGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1324,9 +1324,9 @@ const p_ = StyleSheet.create({
     justifyContent: "flex-end",
     marginTop: 16,
   },
-});
+}));
 
-const mp_ = StyleSheet.create({
+const mp_ = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: "row",
@@ -1353,4 +1353,4 @@ const mp_ = StyleSheet.create({
     color: colors.mutedForeground,
     textAlign: "center",
   },
-});
+}));

@@ -9,10 +9,22 @@ example payloads (and the Manager seed source).
 
 ## Project Structure
 
-- `App.tsx` — root: `SafeAreaProvider` → `AuthProvider` → `NavProvider` → `Root`.
-  `Root` shows `LoadingBlock` / `LoginScreen` / the app shell by auth status.
-  In-memory screen-stack nav (no react-navigation), a drawer, global search.
-- `src/nav.tsx` — `useNav()` screen stack. `src/theme.tsx` — `colors`/`alpha`.
+- `App.tsx` — root: `SafeAreaProvider` → `ThemeProvider` → `AuthProvider` →
+  `NavProvider` → `Root`. `Root` shows the Lugo intro, `LoginScreen` or the shell.
+  The shell is a top bar + a **bottom tab bar** (no drawer). Owners get 5 tabs:
+  Inicio (`home`, the dashboard), Reservas, Cocheras (or "Mi cochera" →
+  `parking-detail` when they own one), Reportes (Métricas + CSV export),
+  Cuenta (`profile`: appearance, Empleados, notifications, sign out).
+  Employees get Reservas + Cuenta. Incidencias / Penalizaciones / Liquidaciones
+  and the old Métricas screen are out of the menu but still registered.
+- `src/nav.tsx` — `useNav()` screen stack; `root` (bottom of the stack) is the
+  active tab, tabs call `reset(root)`, details are `navigate()`d on top.
+- `src/theme.tsx` — Lugo "Índigo noche" palettes (light + dark, same tokens as
+  lugo-web), `ThemeProvider`/`useTheme()` with Automático / Claro / Oscuro
+  (saved in SecureStore). `colors` is a live view of the active palette and
+  style sheets are written `themedStyles(() => StyleSheet.create({...}))`.
+  **Never read `colors.x` in a module-level constant** (it freezes the value);
+  read it inside a component or a function. Brand: see the `lugo-brand` skill.
 - `src/components.tsx` — shared UI (`Screen`, `Card`, `Btn`, `Input`, `Badge`,
   `ListRow`, `ActionModal`, `LoadingBlock`, `ErrorBlock`, …). Named exports.
 - `src/screens/*` — one file per domain, `<Name>Screen` + `<Name>DetailScreen`.
@@ -42,6 +54,9 @@ Behind it is a swappable `AuthProvider` (`src/auth/provider.ts`), chosen by
   `GET /admin/auth/me`; the backend links/registers by verified email on the
   first call. Config: `EXPO_PUBLIC_AUTH0_DOMAIN` / `_CLIENT_ID` / `_AUDIENCE`.
   `app.config.js` adds the SDK's config plugin only when a domain is set.
+  "¿Olvidaste tu contraseña?" calls the optional `provider.resetPassword`
+  (auth0 only → `auth.resetPassword` on `EXPO_PUBLIC_AUTH0_DB_CONNECTION`,
+  default `Username-Password-Authentication`); hidden in dev mode.
 - `session.ts` — dev tokens in `expo-secure-store`; under auth0
   `getAccessToken()` reads the SDK's credentials manager (auto-refresh).
 
