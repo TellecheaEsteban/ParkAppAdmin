@@ -72,7 +72,7 @@ poking at data manually (e.g. via DBeaver), it'll be reset.
    where expected):
 
    ```bash
-   PGPASSWORD=parkapp_manager_dev_pw psql -h localhost -p 5442 -U parkapp_manager -d parkapp_manager -c "\d <table>"
+   PGPASSWORD="$DB_PASSWORD" psql -h localhost -p 5442 -U parkapp_manager -d parkapp_manager -c "\d <table>"
    ```
 
 5. **Tell the user to restart their server** — you stopped it in step 1, so
