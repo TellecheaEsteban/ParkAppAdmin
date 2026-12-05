@@ -107,7 +107,7 @@ parkings — there's no platform-wide view.
 | GET | `/admin/parkings/:id` | — | `AdminParkingDetail` (adds `activeReservations`) |
 | PATCH | `/admin/parkings/:id/status` | `{ status, reason? }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/location` | `{ location: GeoJSON Point }` | `AdminParking` |
-| PATCH | `/admin/parkings/:id/price` | `{ pricePerHour }` | `AdminParking` |
+| PATCH | `/admin/parkings/:id/price` | `{ pricePerHour, halfDayHours?, halfDayPrice?, fullDayHours?, fullDayPrice? }` | `AdminParking` |
 | GET | `/admin/parkings/:id/finance` | — (`?month=YYYY-MM`) | `ParkingFinance` |
 | DELETE | `/admin/parkings/:id` | — | `{ ok: true, pending: true, id }` |
 
@@ -239,7 +239,12 @@ CSV report (`content`, `;`-separated, UTF-8 with BOM, `filename` ends in `.csv`)
 `date` (UTC), scoped to the caller's parkings. The app saves it as `filename` and
 opens the share sheet.
 
-`PATCH /price` sets the hourly rate (ARS, > 0); it only affects reservations
+`PATCH /price` sets the hourly rate (ARS, > 0) and, optionally, the day
+rates: `halfDayPrice` + `fullDayPrice` (both or neither, full ≥ half) and
+their thresholds `halfDayHours` / `fullDayHours` (whole hours, full > half;
+default 12 / 24). A stay over `halfDayHours` billed hours costs `halfDayPrice`
+up to `fullDayHours`; past that, `fullDayPrice` per full block plus the rest
+priced again (Manager `src/common/pricing.ts`). It only affects reservations
 created afterwards. `GET /finance` returns income for one month: only
 `COMPLETED` reservations, each worth `priceEstimated`, on the day of `salidaReal`
 (UTC), plus the previous month's totals, a per-day series and the reservation list.
