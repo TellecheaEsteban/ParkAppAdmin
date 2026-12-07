@@ -16,6 +16,11 @@ export interface AdminParking {
   marketplaceReserved: number
   /** ARS per hour; null until configured. */
   pricePerHour: number | null
+  /** Day rates (see ParkingRates). */
+  halfDayHours: number
+  halfDayPrice: number | null
+  fullDayHours: number
+  fullDayPrice: number | null
   reservasMonth: number
   rating: number | null
   createdAt: string
@@ -56,9 +61,26 @@ export interface FinanceTotals {
   hours: number
 }
 
+/**
+ * A parking's rates (ARS). Over halfDayHours billed hours a stay costs
+ * halfDayPrice, up to fullDayHours; past that fullDayPrice per full block.
+ * Day prices are null for a parking configured before they existed.
+ */
+export interface ParkingRates {
+  pricePerHour: number
+  halfDayHours: number
+  halfDayPrice: number
+  fullDayHours: number
+  fullDayPrice: number
+}
+
 export interface ParkingFinance {
   month: string // YYYY-MM
   pricePerHour: number | null
+  halfDayHours: number
+  halfDayPrice: number | null
+  fullDayHours: number
+  fullDayPrice: number | null
   totals: FinanceTotals
   previous: FinanceTotals
   daily: { day: number; revenue: number }[]
@@ -84,8 +106,8 @@ export const parkingsApi = {
   finance: (id: string, month?: string) =>
     apiClient.get<ParkingFinance>(`/admin/parkings/${id}/finance`, { month }),
 
-  updatePrice: (id: string, pricePerHour: number) =>
-    apiClient.patch<AdminParking>(`/admin/parkings/${id}/price`, { pricePerHour }),
+  updatePrice: (id: string, rates: ParkingRates) =>
+    apiClient.patch<AdminParking>(`/admin/parkings/${id}/price`, rates),
 
   // La baja real está deshabilitada por ahora: el backend solo registra la
   // solicitud y responde { ok, pending: true }. Ver parkings.service.ts.

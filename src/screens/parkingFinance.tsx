@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import {
   Card,
@@ -12,7 +12,7 @@ import {
   LoadingBlock,
   ErrorBlock,
 } from "../components";
-import { parkingsApi, FinanceTotals } from "../api/admin.parkings.api";
+import { parkingsApi, FinanceTotals, ParkingRates } from "../api/admin.parkings.api";
 import { useAsync } from "../hooks/useAsync";
 import { colors, alpha, themedStyles } from "../theme";
 
@@ -52,6 +52,41 @@ function Kpi({ label, value, cur, prev, format }: { label: string; value: string
         {trend ?? (format ? `Mes anterior: ${format(prev)}` : "Sin mes anterior")}
       </Text>
     </View>
+  );
+}
+
+// ─── Rates form ───────────────────────────────────────────────────────────
+// Digits-only strings, as MoneyInput hands them back.
+type RateForm = { pricePerHour: string; halfDayHours: string; halfDayPrice: string; fullDayHours: string; fullDayPrice: string };
+const EMPTY_FORM: RateForm = { pricePerHour: "", halfDayHours: "12", halfDayPrice: "", fullDayHours: "24", fullDayPrice: "" };
+
+function validateRates(f: RateForm): ParkingRates | string {
+  const pricePerHour = Number(f.pricePerHour);
+  const halfDayPrice = Number(f.halfDayPrice);
+  const fullDayPrice = Number(f.fullDayPrice);
+  const halfDayHours = Number(f.halfDayHours);
+  const fullDayHours = Number(f.fullDayHours);
+  if (!(pricePerHour > 0)) return "Ingresá un precio por hora mayor a 0.";
+  if (!(halfDayPrice > 0)) return "Ingresá el precio de la media jornada.";
+  if (!(fullDayPrice > 0)) return "Ingresá el precio de la jornada completa.";
+  if (!Number.isInteger(halfDayHours) || halfDayHours < 1) return "La media jornada tiene que ser de al menos 1 hora.";
+  if (!Number.isInteger(fullDayHours) || fullDayHours <= halfDayHours)
+    return "La jornada completa tiene que durar más horas que la media jornada.";
+  if (fullDayHours > 720) return "La jornada completa no puede superar las 720 horas.";
+  if (fullDayPrice < halfDayPrice) return "La jornada completa no puede costar menos que la media jornada.";
+  return { pricePerHour, halfDayHours, halfDayPrice, fullDayHours, fullDayPrice };
+}
+
+/** What the driver will be charged, in words, for the values being edited. */
+function rateExplanation(f: RateForm): string {
+  const h = Number(f.halfDayHours) || 12;
+  const full = Number(f.fullDayHours) || 24;
+  const hp = f.halfDayPrice ? money(Number(f.halfDayPrice)) : "el precio de media jornada";
+  const fp = f.fullDayPrice ? money(Number(f.fullDayPrice)) : "el precio de jornada completa";
+  return (
+    `Hasta ${h} h se cobra por hora (cada hora empezada cuenta entera). ` +
+    `De más de ${h} h hasta ${full} h se cobra media jornada: ${hp}. ` +
+    `Más de ${full} h se cobra jornada completa: ${fp} por cada ${full} h, y las horas que sobran se cobran con estas mismas reglas.`
   );
 }
 
@@ -109,7 +144,7 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [showPrice, setShowPrice] = useState(false);
-  const [priceText, setPriceText] = useState("");
+  const [form, setForm] = useState<RateForm>(EMPTY_FORM);
   const [priceError, setPriceError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -157,20 +192,27 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
   const paged = d.reservations.slice((page - 1) * pageSize, page * pageSize);
 
   const openPrice = () => {
-    setPriceText(d.pricePerHour != null ? String(Math.round(d.pricePerHour)) : "");
+    const txt = (n: number | null) => (n != null ? String(Math.round(n)) : "");
+    setForm({
+      pricePerHour: txt(d.pricePerHour),
+      halfDayHours: String(d.halfDayHours ?? 12),
+      halfDayPrice: txt(d.halfDayPrice),
+      fullDayHours: String(d.fullDayHours ?? 24),
+      fullDayPrice: txt(d.fullDayPrice),
+    });
     setPriceError(null);
     setShowPrice(true);
   };
 
   const savePrice = async () => {
-    const value = Number(priceText);
-    if (!Number.isFinite(value) || value <= 0) {
-      setPriceError("Ingresá un precio mayor a 0.");
+    const result = validateRates(form);
+    if (typeof result === "string") {
+      setPriceError(result);
       return;
     }
     setBusy(true);
     try {
-      await parkingsApi.updatePrice(parkingId, value);
+      await parkingsApi.updatePrice(parkingId, result);
       setShowPrice(false);
       state.reload();
       onPriceChanged?.();
@@ -190,6 +232,20 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
             <Text style={f_.priceValue}>
               {d.pricePerHour != null ? `${money(d.pricePerHour)} / hora` : "Sin configurar"}
             </Text>
+            {d.halfDayPrice != null && d.fullDayPrice != null ? (
+              <>
+                <Text style={f_.tierLine}>
+                  Media jornada (más de {d.halfDayHours} h): <Text style={f_.tierPrice}>{money(d.halfDayPrice)}</Text>
+                </Text>
+                <Text style={f_.tierLine}>
+                  Jornada completa (más de {d.fullDayHours} h): <Text style={f_.tierPrice}>{money(d.fullDayPrice)}</Text>
+                </Text>
+              </>
+            ) : (
+              <Text style={[f_.tierLine, { color: colors.amber }]}>
+                Falta cargar media jornada y jornada completa.
+              </Text>
+            )}
             <Text style={f_.hint}>Los cambios aplican solo a reservas nuevas.</Text>
           </View>
           <Btn variant="secondary" size="sm" onPress={openPrice}>Editar</Btn>
@@ -242,12 +298,42 @@ export function ParkingFinanceTab({ parkingId, onPriceChanged }: { parkingId: st
       </Card>
 
       <ActionModal visible={showPrice} onClose={() => setShowPrice(false)}>
-        <Text style={f_.modalTitle}>Precio por hora</Text>
-        <Text style={f_.hint}>En pesos. Solo afecta a las reservas que se creen desde ahora.</Text>
-        <View style={{ marginTop: 12 }}>
-          <MoneyInput placeholder="500" value={priceText} onChangeText={setPriceText} maxDigits={7} />
+        <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
+          <Text style={f_.modalTitle}>Tarifa</Text>
+          <Text style={f_.hint}>En pesos. Solo afecta a las reservas que se creen desde ahora.</Text>
+
+          <Text style={f_.fieldLabel}>Precio por hora</Text>
+          <MoneyInput placeholder="1.000" value={form.pricePerHour} onChangeText={(v) => setForm({ ...form, pricePerHour: v })} maxDigits={7} />
+
+          <Text style={f_.fieldLabel}>Media jornada</Text>
+          <View style={f_.tierRow}>
+            <View style={f_.hoursCol}>
+              <Text style={f_.hint}>Más de (horas)</Text>
+              <MoneyInput placeholder="12" value={form.halfDayHours} onChangeText={(v) => setForm({ ...form, halfDayHours: v })} maxDigits={3} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={f_.hint}>Precio</Text>
+              <MoneyInput placeholder="9.000" value={form.halfDayPrice} onChangeText={(v) => setForm({ ...form, halfDayPrice: v })} maxDigits={8} />
+            </View>
+          </View>
+
+          <Text style={f_.fieldLabel}>Jornada completa</Text>
+          <View style={f_.tierRow}>
+            <View style={f_.hoursCol}>
+              <Text style={f_.hint}>Más de (horas)</Text>
+              <MoneyInput placeholder="24" value={form.fullDayHours} onChangeText={(v) => setForm({ ...form, fullDayHours: v })} maxDigits={3} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={f_.hint}>Precio</Text>
+              <MoneyInput placeholder="15.000" value={form.fullDayPrice} onChangeText={(v) => setForm({ ...form, fullDayPrice: v })} maxDigits={8} />
+            </View>
+          </View>
+
+          <View style={f_.explain}>
+            <Text style={f_.explainText}>{rateExplanation(form)}</Text>
+          </View>
           {priceError && <Text style={f_.error}>{priceError}</Text>}
-        </View>
+        </ScrollView>
         <View style={f_.modalActions}>
           <Btn variant="secondary" onPress={() => setShowPrice(false)}>Cancelar</Btn>
           <Btn variant="primary" disabled={busy} onPress={savePrice}>Guardar</Btn>
@@ -280,5 +366,12 @@ const f_ = themedStyles(() => StyleSheet.create({
   listHeader: { paddingHorizontal: 14, paddingTop: 14 },
   amount: { fontSize: 13, fontWeight: "600", color: colors.emerald },
   modalTitle: { fontSize: 14, fontWeight: "700", color: colors.foreground },
+  fieldLabel: { fontSize: 12, fontWeight: "700", color: colors.foreground, marginTop: 14, marginBottom: 6 },
+  tierRow: { flexDirection: "row", gap: 10 },
+  hoursCol: { width: 110 },
+  tierLine: { fontSize: 12, color: colors.mutedForeground, marginTop: 4 },
+  tierPrice: { fontWeight: "700", color: colors.foreground },
+  explain: { marginTop: 14, padding: 10, borderRadius: 8, backgroundColor: alpha(colors.blue, 8), borderWidth: 1, borderColor: alpha(colors.blue, 20) },
+  explainText: { fontSize: 11, lineHeight: 16, color: colors.foreground },
   modalActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 16 },
 }));
