@@ -32,6 +32,12 @@ import {
 import { parkingsApi, AdminParking } from "../api/admin.parkings.api";
 import { ParkingReservationsTab, ParkingNotHonoredTab } from "./reservations";
 import { ParkingFinanceTab } from "./parkingFinance";
+import {
+  DEFAULT_OPENING_HOURS,
+  OpeningHoursEditor,
+  ParkingHoursTab,
+  validateOpeningHours,
+} from "./parkingHours";
 import { ParkingLocationPicker, ParkingLocationPreview } from "../maps/ParkingLocationPicker";
 import { toGeoPoint, fromGeoPoint, sameCoords } from "../maps/geo";
 import type { Coords } from "../location/useUserLocation";
@@ -443,6 +449,7 @@ function NewParkingModal({
   const { principal } = useAuth();
   const [form, setForm] = useState(emptyForm);
   const [coords, setCoords] = useState<Coords | null>(null);
+  const [hours, setHours] = useState(DEFAULT_OPENING_HOURS);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -458,7 +465,8 @@ function NewParkingModal({
 
   const errors = validateForm(form);
   const locationError = !coords ? "Marcá la ubicación en el mapa." : undefined;
-  const valid = Object.keys(errors).length === 0 && !locationError;
+  const hoursError = validateOpeningHours(hours);
+  const valid = Object.keys(errors).length === 0 && !locationError && !hoursError;
   const err = (key: keyof typeof emptyForm) =>
     showErrors ? errors[key] : undefined;
 
@@ -479,9 +487,11 @@ function NewParkingModal({
             ? Number(form.capacity)
             : Number(form.marketplaceCapacity),
         location: toGeoPoint(coords!),
+        openingHours: hours,
       });
       setForm(emptyForm);
       setCoords(null);
+      setHours(DEFAULT_OPENING_HOURS);
       setShowErrors(false);
       onCreated();
     } finally {
@@ -492,6 +502,7 @@ function NewParkingModal({
   const close = () => {
     setForm(emptyForm);
     setCoords(null);
+    setHours(DEFAULT_OPENING_HOURS);
     setShowErrors(false);
     onClose();
   };
@@ -598,6 +609,14 @@ function NewParkingModal({
             error={showErrors ? locationError : undefined}
             onPress={() => setMapOpen(true)}
           />
+
+          <Text style={[p_.fieldLabelBlock, { marginTop: 12 }]}>
+            Días y horarios de apertura *
+          </Text>
+          <OpeningHoursEditor value={hours} onChange={setHours} />
+          {showErrors && hoursError && (
+            <Text style={p_.fieldError}>{hoursError}</Text>
+          )}
         </ScrollView>
 
         <View style={p_.modalActions}>
@@ -801,9 +820,31 @@ export function ParkingDetailScreen() {
         )}
       </View>
 
+      {!parking.openingHours && tab !== "Horarios" && (
+        <Pressable
+          onPress={() => setTab("Horarios")}
+          style={[
+            p_.pendingBanner,
+            { marginTop: 0, marginBottom: 12, alignItems: "flex-start" },
+          ]}
+        >
+          <Feather
+            name="clock"
+            size={14}
+            color={colors.amber}
+            style={{ marginTop: 1 }}
+          />
+          <Text style={[p_.pendingText, { flex: 1 }]}>
+            Cargá los días y horarios de apertura (o si abrís las 24 horas) para
+            que no te reserven cuando está cerrado. Tocá acá para cargarlos.
+          </Text>
+        </Pressable>
+      )}
+
       <Tabs
         tabs={[
           "Resumen",
+          "Horarios",
           "Ubicación",
           "Reservas",
           "Finanzas",
@@ -979,6 +1020,14 @@ export function ParkingDetailScreen() {
         </View>
       )}
 
+      {tab === "Horarios" && (
+        <ParkingHoursTab
+          parkingId={parking.id}
+          openingHours={parking.openingHours}
+          onSaved={state.reload}
+        />
+      )}
+
       {tab === "Reservas" && (
         <View style={{ gap: 12 }}>
           <ParkingReservationsTab parkingId={parking.id} />
@@ -1040,6 +1089,7 @@ export function ParkingDetailScreen() {
         tab !== "Reservas" &&
         tab !== "Finanzas" &&
         tab !== "Penalizaciones" &&
+        tab !== "Horarios" &&
         tab !== "Ubicación" && (
         <Card style={{ padding: 40, alignItems: "center" }}>
           <Text style={p_.metaText}>Vista {tab} disponible próximamente</Text>

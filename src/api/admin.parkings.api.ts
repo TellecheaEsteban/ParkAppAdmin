@@ -1,6 +1,21 @@
 import { apiClient } from './client'
 import type { GeoPoint } from '../maps/geo'
 
+/**
+ * Opening hours (Manager src/common/opening-hours.ts). days[0] = domingo …
+ * days[6] = sábado; null = cerrado. close may be "24:00", or earlier than
+ * open (closes after midnight). Argentina time.
+ */
+export interface DayHours {
+  open: string
+  close: string
+}
+
+export interface OpeningHours {
+  is24h: boolean
+  days: (DayHours | null)[]
+}
+
 export interface AdminParking {
   id: string
   name: string
@@ -21,6 +36,8 @@ export interface AdminParking {
   halfDayPrice: number | null
   fullDayHours: number
   fullDayPrice: number | null
+  /** null until the owner sets them (drivers can then book at any time). */
+  openingHours: OpeningHours | null
   reservasMonth: number
   rating: number | null
   createdAt: string
@@ -52,6 +69,8 @@ export interface CreateParkingPayload {
   // Required — the backend rejects a parking with no point. The owner is the
   // authenticated caller (set server-side), never sent from the form.
   location: GeoPoint
+  // Required for a new parking.
+  openingHours: OpeningHours
 }
 
 export interface FinanceTotals {
@@ -102,6 +121,9 @@ export const parkingsApi = {
 
   updateLocation: (id: string, location: GeoPoint) =>
     apiClient.patch<AdminParking>(`/admin/parkings/${id}/location`, { location }),
+
+  updateHours: (id: string, openingHours: OpeningHours) =>
+    apiClient.patch<AdminParking>(`/admin/parkings/${id}/hours`, { openingHours }),
 
   finance: (id: string, month?: string) =>
     apiClient.get<ParkingFinance>(`/admin/parkings/${id}/finance`, { month }),

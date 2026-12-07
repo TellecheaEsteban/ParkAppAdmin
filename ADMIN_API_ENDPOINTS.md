@@ -107,6 +107,7 @@ parkings — there's no platform-wide view.
 | GET | `/admin/parkings/:id` | — | `AdminParkingDetail` (adds `activeReservations`) |
 | PATCH | `/admin/parkings/:id/status` | `{ status, reason? }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/location` | `{ location: GeoJSON Point }` | `AdminParking` |
+| PATCH | `/admin/parkings/:id/hours` | `{ openingHours: OpeningHours }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/price` | `{ pricePerHour, halfDayHours?, halfDayPrice?, fullDayHours?, fullDayPrice? }` | `AdminParking` |
 | GET | `/admin/parkings/:id/finance` | — (`?month=YYYY-MM`) | `ParkingFinance` |
 | DELETE | `/admin/parkings/:id` | — | `{ ok: true, pending: true, id }` |
@@ -238,6 +239,16 @@ origin `Sistema`.
 CSV report (`content`, `;`-separated, UTF-8 with BOM, `filename` ends in `.csv`) for the day / Monday–Sunday week / month containing
 `date` (UTC), scoped to the caller's parkings. The app saves it as `filename` and
 opens the share sheet.
+
+`openingHours` (`AdminParking.openingHours`, required in `POST`, set with
+`PATCH /hours`) is `{ is24h, days }`: `days[0]` = Sunday … `days[6]` = Saturday,
+each `null` (closed) or `{ open: "HH:MM", close: "HH:MM" }`; `close` may be
+`"24:00"` or earlier than `open` (closes after midnight). Argentina time
+(UTC-3). At least one open day unless `is24h`; open ≠ close. Drivers can't book
+an entry while it's closed, nor an exit (the exit may be exactly at closing
+time); the car may stay in while it's closed. `null` on parkings created before
+this field = bookable at any time (the detail screen asks the owner to set it).
+Manager `src/common/opening-hours.ts`.
 
 `PATCH /price` sets the hourly rate (ARS, > 0) and, optionally, the day
 rates: `halfDayPrice` + `fullDayPrice` (both or neither, full ≥ half) and
