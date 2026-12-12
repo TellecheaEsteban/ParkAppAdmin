@@ -8,7 +8,7 @@ export type Screen =
   | 'dashboard'
   | 'parkings' | 'parking-detail'
   | 'users' | 'user-detail'
-  | 'reservations' | 'reservation-detail'
+  | 'reservations' | 'reservation-detail' | 'scan'
   | 'incidents' | 'incident-detail'
   | 'penalties' | 'penalty-detail'
   | 'settlements' | 'settlement-detail'

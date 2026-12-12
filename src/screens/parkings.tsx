@@ -658,6 +658,9 @@ export function ParkingDetailScreen() {
   const [busy, setBusy] = useState(false);
   const [pin, setPin] = useState<Coords | null>(null);
   const [savingPin, setSavingPin] = useState(false);
+  // What "Configuración" saved since the last load. Merged in instead of
+  // reloading, which would drop unsaved edits in the tab's other form.
+  const [saved, setSaved] = useState<AdminParking | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [showNewParking, setShowNewParking] = useState(false);
   // Only relevant to show the "add another parking" shortcut when this
@@ -670,7 +673,10 @@ export function ParkingDetailScreen() {
   // Re-sync the local pin whenever the parking (re)loads — after a save, reload
   // brings the persisted point back and "Guardar" disables again.
   useEffect(() => {
-    if (state.status === "success") setPin(fromGeoPoint(state.data.location));
+    if (state.status === "success") {
+      setPin(fromGeoPoint(state.data.location));
+      setSaved(null);
+    }
   }, [state.status]);
 
   if (state.status === "loading")
@@ -686,7 +692,7 @@ export function ParkingDetailScreen() {
       </Screen>
     );
 
-  const parking = state.data;
+  const parking = { ...state.data, ...saved };
   const isSingleParkingHome = parkingsShape.shape?.kind === "single";
   const occupancyCounts = parking.activeReservations.reduce(
     (acc, r) => {
@@ -1029,7 +1035,7 @@ export function ParkingDetailScreen() {
       {tab === "Configuración" && (
         <ParkingSettingsTab
           parking={parking}
-          onSaved={state.reload}
+          onSaved={setSaved}
           busy={busy}
           onSuspend={() => setShowSuspend(true)}
           onReactivate={reactivate}

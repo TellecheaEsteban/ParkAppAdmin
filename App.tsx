@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, Modal, useWindowDimensions } from 'react-native'
+import { View, Text, Pressable, StyleSheet, Modal, Keyboard, useWindowDimensions } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Feather } from '@expo/vector-icons'
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons'
 import * as Notifications from 'expo-notifications'
 
 import { NavProvider, useNav, type Screen } from './src/nav'
@@ -26,6 +26,7 @@ import { IncidentsScreen, IncidentDetailScreen } from './src/screens/incidents'
 import { PenaltiesScreen, PenaltyDetailScreen } from './src/screens/penalties'
 import { SettlementsScreen, SettlementDetailScreen } from './src/screens/settlements'
 import { ReportsScreen } from './src/screens/reports'
+import { ScanScreen } from './src/screens/scan'
 
 // Shows a push while the app is foregrounded too (default RN/iOS behavior is
 // to swallow it silently otherwise).
@@ -78,7 +79,7 @@ function employeeTabs(pending: number): Tab[] {
 const titleByScreen: Record<Screen, string> = {
   home: 'Inicio', dashboard: 'Métricas', parkings: 'Cocheras', 'parking-detail': 'Cochera',
   users: 'Empleados', 'user-detail': 'Empleado', reservations: 'Reservas',
-  'reservation-detail': 'Reserva', incidents: 'Incidencias', 'incident-detail': 'Incidencia',
+  'reservation-detail': 'Reserva', scan: 'Escanear QR', incidents: 'Incidencias', 'incident-detail': 'Incidencia',
   penalties: 'Penalizaciones', 'penalty-detail': 'Penalización',
   settlements: 'Liquidaciones', 'settlement-detail': 'Liquidación', reports: 'Reportes',
   profile: 'Cuenta',
@@ -90,6 +91,7 @@ const screens: Record<Screen, React.FC> = {
   parkings: ParkingsScreen, 'parking-detail': ParkingDetailScreen,
   users: UsersScreen, 'user-detail': UserDetailScreen,
   reservations: ReservationsScreen, 'reservation-detail': ReservationDetailScreen,
+  scan: ScanScreen,
   incidents: IncidentsScreen, 'incident-detail': IncidentDetailScreen,
   penalties: PenaltiesScreen, 'penalty-detail': PenaltyDetailScreen,
   settlements: SettlementsScreen, 'settlement-detail': SettlementDetailScreen,
@@ -188,6 +190,31 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
   )
 }
 
+/** Round button floating right above the middle tab ("Mi cochera"): scans a driver's reservation QR. */
+function ScanButton() {
+  const { navigate } = useNav()
+  // Out of the way while typing: the keyboard pushes it up over the fields.
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => { show.remove(); hide.remove() }
+  }, [])
+  if (typing) return null
+  return (
+    <View pointerEvents="box-none" style={styles.scanWrap}>
+      <Pressable
+        onPress={() => navigate('scan')}
+        style={({ pressed }) => [styles.scanBtn, pressed && { opacity: 0.8 }]}
+        accessibilityRole="button"
+        accessibilityLabel="Escanear QR de una reserva"
+      >
+        <MaterialCommunityIcons name="qrcode-scan" size={26} color={colors.primaryForeground} />
+      </Pressable>
+    </View>
+  )
+}
+
 /** Pending reservations count for the Reservas tab badge. */
 function usePendingCount(identityKey: string | null, refreshKey: unknown): number {
   const [count, setCount] = useState(0)
@@ -205,9 +232,9 @@ function usePendingCount(identityKey: string | null, refreshKey: unknown): numbe
 function Shell({ tabs, notifCount, onBell }: { tabs: Tab[]; notifCount: number; onBell: () => void }) {
   const { screen } = useNav()
   const allowed = new Set<Screen>(tabs.map(t => t.root))
-  // Employees must never land outside their tabs (plus the reservation detail).
+  // Employees must never land outside their tabs (plus the reservation detail and the QR scanner).
   const isEmployeeShell = !allowed.has('home')
-  const current: Screen = isEmployeeShell && !allowed.has(screen) && screen !== 'reservation-detail' ? 'reservations' : screen
+  const current: Screen = isEmployeeShell && !allowed.has(screen) && screen !== 'reservation-detail' && screen !== 'scan' ? 'reservations' : screen
   const ScreenComponent = screens[current]
   const parkingTab = tabs.find(t => t.root === 'parking-detail')
   const title = current === 'parking-detail' && parkingTab ? 'Mi cochera' : titleByScreen[current]
@@ -217,7 +244,10 @@ function Shell({ tabs, notifCount, onBell }: { tabs: Tab[]; notifCount: number; 
       {/* Tab roots already have their own big header: the bar shows the logo there
           and the title (with a back arrow) only on pushed detail screens. */}
       <TopBar title={title} showLogo notifCount={notifCount} onBell={onBell} />
-      <View style={styles.flex1}><ScreenComponent /></View>
+      <View style={styles.flex1}>
+        <ScreenComponent />
+        {current !== 'scan' && <ScanButton />}
+      </View>
       <TabBar tabs={tabs} />
     </View>
   )
@@ -355,6 +385,12 @@ const styles = themedStyles(() => StyleSheet.create({
   tabbar: {
     flexDirection: 'row', paddingTop: 6, paddingHorizontal: 4,
     backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  scanWrap: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
+  scanBtn: {
+    width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.primary, elevation: 6,
+    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 },
   },
   tabItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 52, justifyContent: 'center' },
   // overflow 'hidden' is what keeps the rounded pill on Android when the tab changes.

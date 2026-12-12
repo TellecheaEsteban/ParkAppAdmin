@@ -87,15 +87,15 @@ export interface FinanceTotals {
  * A parking's rates (ARS), see Manager src/common/pricing.ts. Over
  * halfDayHours (1–24) billed hours a stay costs halfDayPrice, up to
  * fullDayHours (1–24); past that fullDayPrice per full block. From 7 days on
- * weekPrice per week, from 30 days on monthPrice per month (both optional:
- * null = not offered).
+ * weekPrice per week, from 30 days on monthPrice per month. Every tier is
+ * optional: a null price = turned off; omitted hours = keep the stored ones.
  */
 export interface ParkingRates {
   pricePerHour: number
-  halfDayHours: number
-  halfDayPrice: number
-  fullDayHours: number
-  fullDayPrice: number
+  halfDayHours?: number
+  halfDayPrice: number | null
+  fullDayHours?: number
+  fullDayPrice: number | null
   weekPrice: number | null
   monthPrice: number | null
 }
@@ -124,6 +124,10 @@ export const parkingsApi = {
 
   updateLocation: (id: string, location: GeoPoint) =>
     apiClient.patch<AdminParking>(`/admin/parkings/${id}/location`, { location }),
+
+  /** Total spots and how many of them can be booked from the app. */
+  updateCapacity: (id: string, spots: { capacity: number; marketplaceCapacity: number }) =>
+    apiClient.patch<AdminParking>(`/admin/parkings/${id}/capacity`, spots),
 
   updateHours: (id: string, openingHours: OpeningHours) =>
     apiClient.patch<AdminParking>(`/admin/parkings/${id}/hours`, { openingHours }),

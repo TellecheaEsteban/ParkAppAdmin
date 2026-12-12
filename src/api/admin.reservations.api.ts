@@ -23,12 +23,26 @@ export interface AdminReservationDetail extends AdminReservation {
   timeline: ReservationTimelineEvent[]
 }
 
+/**
+ * What scanning did. CHECKED_IN: confirmed and the entry registered;
+ * CONFIRMED: it was pending and its time is still far off, so only confirmed;
+ * ALREADY_*: nothing to change.
+ */
+export interface ScanResponse {
+  result: 'CHECKED_IN' | 'CONFIRMED' | 'ALREADY_CHECKED_IN' | 'ALREADY_CONFIRMED'
+  reservation: AdminReservation
+}
+
 export const reservationsApi = {
   list: (params?: { search?: string; status?: string; parkingId?: string }) =>
     apiClient.get<AdminReservation[]>('/admin/reservations', params),
 
   getById: (id: string) =>
     apiClient.get<AdminReservationDetail>(`/admin/reservations/${encodeURIComponent(id)}`),
+
+  /** The driver's QR, or its code typed by hand ("12"). */
+  scan: (code: string) =>
+    apiClient.post<ScanResponse>('/admin/reservations/scan', { code }),
 
   /** PENDING -> CONFIRMED. Allowed for employees / owners on their parkings. */
   approve: (id: string) =>

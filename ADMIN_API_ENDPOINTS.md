@@ -107,6 +107,7 @@ parkings — there's no platform-wide view.
 | GET | `/admin/parkings/:id` | — | `AdminParkingDetail` (adds `activeReservations`) |
 | PATCH | `/admin/parkings/:id/status` | `{ status, reason? }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/location` | `{ location: GeoJSON Point }` | `AdminParking` |
+| PATCH | `/admin/parkings/:id/capacity` | `{ capacity?, marketplaceCapacity? }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/hours` | `{ openingHours: OpeningHours }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/price` | `{ pricePerHour, halfDayHours?, halfDayPrice?, fullDayHours?, fullDayPrice?, weekPrice?, monthPrice? }` | `AdminParking` |
 | GET | `/admin/parkings/finance` | — (`?month=YYYY-MM&parkingId=`) | `FinanceReport` |
@@ -127,6 +128,8 @@ GeoJSON Point `{ "type": "Point", "coordinates":
 [lng, lat] }` (lng ∈ [-180,180], lat ∈ [-90,90]). `AdminParking` echoes
 `location` (or `null` for rows created before this field). `PATCH /:id/location`
 moves it; an admin may only move their own parking's (403 otherwise).
+`PATCH /:id/capacity` changes the spots with the same limits (omitted = keep);
+owner only. It only limits new bookings: existing reservations are kept.
 
 `AdminParking.marketplaceReserved` = count of that parking's reservations
 currently `status: "ACTIVE"` (checked-in / in progress right now) — paired
@@ -176,6 +179,7 @@ assignments. `?parkingId` narrows the list to one.
 |---|---|---|
 | GET | `/admin/reservations` (`?search&status&parkingId`) | `AdminReservation[]` |
 | GET | `/admin/reservations/:id` | `AdminReservationDetail` (adds `timeline`) |
+| POST | `/admin/reservations/scan` (body `{ code }`) | `{ result, reservation: AdminReservation }` |
 | PATCH | `/admin/reservations/:id/approve` | `AdminReservation` |
 | PATCH | `/admin/reservations/:id/reject` (body `{ reason? }`) | `AdminReservation` |
 | PATCH | `/admin/reservations/:id/complete` (body `{ salidaReal? }`) | `AdminReservation` |
@@ -190,6 +194,13 @@ reservation to `COMPLETED` and sets `salidaReal` (ISO datetime, defaults to now;
 scope rules; the optional `reason` (max 500 chars) is kept in the audit log. A
 rejected reservation no longer holds a spot (availability only counts
 `PENDING`/`CONFIRMED`/`ACTIVE`).
+`POST /scan` takes the driver's QR (`PARKAPP:RES:12`) or its code (`12`, `#12`).
+It confirms a PENDING reservation and, from one hour before its entry time on,
+registers the entry (ACTIVE + `entradaReal` = now). `result`: `CHECKED_IN`,
+`CONFIRMED` (too early, only confirmed), `ALREADY_CHECKED_IN` or
+`ALREADY_CONFIRMED` (nothing changed). 400 not a reservation code, 404 not at
+the caller's parkings, 409 cancelled / rejected / finished.
+
 These are the only reservations writes, and the only endpoints (besides
 `auth/me`) an `employee` principal may use.
 
@@ -251,14 +262,12 @@ time); the car may stay in while it's closed. `null` on parkings created before
 this field = bookable at any time (the detail screen asks the owner to set it).
 Manager `src/common/opening-hours.ts`.
 
-`PATCH /price` sets the hourly rate (ARS, > 0) and, optionally, the day
-rates: `halfDayPrice` + `fullDayPrice` (both or neither, full ≥ half) and
-their thresholds `halfDayHours` / `fullDayHours` (whole hours from 1 to 24,
-full > half; default 12 / 24), plus the optional `weekPrice` (≥ full day) and
-`monthPrice` (≥ week): omitted = keep, `null` / `""` = not offered. A stay over `halfDayHours` billed hours costs `halfDayPrice`
-up to `fullDayHours`; past that, `fullDayPrice` per full block plus the rest
-priced again; from 7 days `weekPrice` per week and from 30 days `monthPrice`
-per month, same way (Manager `src/common/pricing.ts`). It only affects
+`PATCH /price` sets the hourly rate (ARS, > 0) and four optional tiers, each
+turned on or off on its own: `halfDayPrice` and `fullDayPrice` (with
+`halfDayHours` / `fullDayHours`, whole hours from 1 to 24, full > half),
+`weekPrice` and `monthPrice`. Omitted = keep, `null` / `""` = off. An enabled
+tier can't cost less than the enabled one below it. How a stay is charged:
+Manager `src/common/pricing.ts`. It only affects
 reservations created afterwards. Edited in Mi cochera → Configuración.
 `GET /admin/parkings/finance` (Reportes → Ingresos) returns income for one
 month over the caller's parkings (`?parkingId=` narrows to one): only

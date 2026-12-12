@@ -141,12 +141,14 @@ export function Btn({ children, variant = 'primary', size = 'md', onPress, disab
 // ---------------------------------------------------------------------------
 // Input / Select
 // ---------------------------------------------------------------------------
-export function Input({ placeholder, value, onChangeText, style, keyboardType, autoCapitalize, maxLength, secureTextEntry }: {
+export function Input({ placeholder, value, onChangeText, style, keyboardType, autoCapitalize, maxLength, secureTextEntry, editable = true }: {
   placeholder?: string; value?: string; onChangeText?: (v: string) => void; style?: object
   keyboardType?: 'default' | 'numeric'
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'
   maxLength?: number
   secureTextEntry?: boolean
+  /** false = greyed out, can't be typed in. */
+  editable?: boolean
 }) {
   const [reveal, setReveal] = useState(false)
 
@@ -156,7 +158,8 @@ export function Input({ placeholder, value, onChangeText, style, keyboardType, a
       placeholderTextColor={colors.mutedForeground} keyboardType={keyboardType}
       autoCapitalize={autoCapitalize} maxLength={maxLength}
       secureTextEntry={secureTextEntry && !reveal}
-      style={secureTextEntry ? [s.inputText, { flex: 1 }] : [s.input, style]}
+      editable={editable}
+      style={secureTextEntry ? [s.inputText, { flex: 1 }] : [s.input, style, !editable && s.inputDisabled]}
     />
   )
 
@@ -181,9 +184,10 @@ export function formatThousands(digits: string): string {
  * Money field (whole pesos). `value` / `onChangeText` carry the raw digits
  * ("2000"); only the field shows the separators ("2.000").
  */
-export function MoneyInput({ placeholder, value = '', onChangeText, style, maxDigits = 9 }: {
+export function MoneyInput({ placeholder, value = '', onChangeText, style, maxDigits = 9, editable }: {
   placeholder?: string; value?: string; onChangeText?: (digits: string) => void; style?: object
   maxDigits?: number
+  editable?: boolean
 }) {
   return (
     <Input
@@ -192,6 +196,7 @@ export function MoneyInput({ placeholder, value = '', onChangeText, style, maxDi
       onChangeText={t => onChangeText?.(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, maxDigits))}
       keyboardType="numeric"
       style={style}
+      editable={editable}
     />
   )
 }
@@ -497,7 +502,9 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
 
 const s = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  screenContent: { padding: 16, paddingBottom: 40 },
+  // Bottom room so the floating QR button (App.tsx) never covers the last row.
+  screenContent: { padding: 16, paddingBottom: 88 },
+  inputDisabled: { backgroundColor: colors.muted, color: colors.mutedForeground, opacity: 0.5 },
 
   badge: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
   badgeText: { fontSize: 11, fontWeight: '700' },

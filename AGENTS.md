@@ -15,7 +15,8 @@ example payloads (and the Manager seed source).
   Inicio (`home`, the dashboard), Reservas, Cocheras (or "Mi cochera" →
   `parking-detail` when they own one), Reportes (Métricas, Ingresos + CSV export),
   Cuenta (`profile`: appearance, Empleados, notifications, sign out).
-  Employees get Reservas + Cuenta. Incidencias / Penalizaciones / Liquidaciones
+  Employees get Reservas + Cuenta. A round QR button floats above the middle
+  tab and opens `scan` (camera or typed code → `POST /admin/reservations/scan`). Incidencias / Penalizaciones / Liquidaciones
   and the old Métricas screen are out of the menu but still registered.
 - `src/nav.tsx` — `useNav()` screen stack; `root` (bottom of the stack) is the
   active tab, tabs call `reset(root)`, details are `navigate()`d on top.

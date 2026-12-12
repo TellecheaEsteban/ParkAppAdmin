@@ -22,6 +22,14 @@
         }
       ],
       "@maplibre/maplibre-react-native",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ParkAppAdmin usa la cámara para escanear el QR de las reservas.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-notifications",
       "expo-sharing",
       [
