@@ -13,7 +13,7 @@ example payloads (and the Manager seed source).
   `NavProvider` → `Root`. `Root` shows the Lugo intro, `LoginScreen` or the shell.
   The shell is a top bar + a **bottom tab bar** (no drawer). Owners get 5 tabs:
   Inicio (`home`, the dashboard), Reservas, Cocheras (or "Mi cochera" →
-  `parking-detail` when they own one), Reportes (Métricas + CSV export),
+  `parking-detail` when they own one), Reportes (Métricas, Ingresos + CSV export),
   Cuenta (`profile`: appearance, Empleados, notifications, sign out).
   Employees get Reservas + Cuenta. Incidencias / Penalizaciones / Liquidaciones
   and the old Métricas screen are out of the menu but still registered.

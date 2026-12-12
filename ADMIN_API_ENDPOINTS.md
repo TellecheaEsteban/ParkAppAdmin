@@ -108,8 +108,9 @@ parkings — there's no platform-wide view.
 | PATCH | `/admin/parkings/:id/status` | `{ status, reason? }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/location` | `{ location: GeoJSON Point }` | `AdminParking` |
 | PATCH | `/admin/parkings/:id/hours` | `{ openingHours: OpeningHours }` | `AdminParking` |
-| PATCH | `/admin/parkings/:id/price` | `{ pricePerHour, halfDayHours?, halfDayPrice?, fullDayHours?, fullDayPrice? }` | `AdminParking` |
-| GET | `/admin/parkings/:id/finance` | — (`?month=YYYY-MM`) | `ParkingFinance` |
+| PATCH | `/admin/parkings/:id/price` | `{ pricePerHour, halfDayHours?, halfDayPrice?, fullDayHours?, fullDayPrice?, weekPrice?, monthPrice? }` | `AdminParking` |
+| GET | `/admin/parkings/finance` | — (`?month=YYYY-MM&parkingId=`) | `FinanceReport` |
+| GET | `/admin/parkings/:id/finance` | — (`?month=YYYY-MM`) | `FinanceReport` + rates (older builds) |
 | DELETE | `/admin/parkings/:id` | — | `{ ok: true, pending: true, id }` |
 
 `DELETE` currently **does not remove anything** — it only records a
@@ -252,11 +253,15 @@ Manager `src/common/opening-hours.ts`.
 
 `PATCH /price` sets the hourly rate (ARS, > 0) and, optionally, the day
 rates: `halfDayPrice` + `fullDayPrice` (both or neither, full ≥ half) and
-their thresholds `halfDayHours` / `fullDayHours` (whole hours, full > half;
-default 12 / 24). A stay over `halfDayHours` billed hours costs `halfDayPrice`
+their thresholds `halfDayHours` / `fullDayHours` (whole hours from 1 to 24,
+full > half; default 12 / 24), plus the optional `weekPrice` (≥ full day) and
+`monthPrice` (≥ week): omitted = keep, `null` / `""` = not offered. A stay over `halfDayHours` billed hours costs `halfDayPrice`
 up to `fullDayHours`; past that, `fullDayPrice` per full block plus the rest
-priced again (Manager `src/common/pricing.ts`). It only affects reservations
-created afterwards. `GET /finance` returns income for one month: only
+priced again; from 7 days `weekPrice` per week and from 30 days `monthPrice`
+per month, same way (Manager `src/common/pricing.ts`). It only affects
+reservations created afterwards. Edited in Mi cochera → Configuración.
+`GET /admin/parkings/finance` (Reportes → Ingresos) returns income for one
+month over the caller's parkings (`?parkingId=` narrows to one): only
 `COMPLETED` reservations, each worth `priceEstimated`, on the day of `salidaReal`
 (UTC), plus the previous month's totals, a per-day series and the reservation list.
 

@@ -31,7 +31,7 @@ import {
 } from "../components";
 import { parkingsApi, AdminParking } from "../api/admin.parkings.api";
 import { ParkingReservationsTab, ParkingNotHonoredTab } from "./reservations";
-import { ParkingFinanceTab } from "./parkingFinance";
+import { ParkingSettingsTab } from "./parkingSettings";
 import {
   DEFAULT_OPENING_HOURS,
   OpeningHoursEditor,
@@ -711,6 +711,16 @@ export function ParkingDetailScreen() {
     }
   };
 
+  const reactivate = async () => {
+    setBusy(true);
+    try {
+      await parkingsApi.updateStatus(parking.id, "ACTIVE");
+      state.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const confirmDelete = async () => {
     setBusy(true);
     try {
@@ -788,28 +798,8 @@ export function ParkingDetailScreen() {
         </View>
       )}
 
-      <View style={p_.actionsRow}>
-        {parking.status === "ACTIVE" && (
-          <Btn variant="warning" size="sm" onPress={() => setShowSuspend(true)}>
-            Suspender
-          </Btn>
-        )}
-        {parking.status === "SUSPENDED" && (
-          <Btn
-            variant="primary"
-            size="sm"
-            disabled={busy}
-            onPress={() =>
-              parkingsApi.updateStatus(parking.id, "ACTIVE").then(state.reload)
-            }
-          >
-            Reactivar
-          </Btn>
-        )}
-        <Btn variant="danger" size="sm" onPress={() => setShowDelete(true)}>
-          Eliminar
-        </Btn>
-        {isSingleParkingHome && (
+      {isSingleParkingHome && (
+        <View style={p_.actionsRow}>
           <Btn
             variant="secondary"
             size="sm"
@@ -817,8 +807,8 @@ export function ParkingDetailScreen() {
           >
             + Agregar otro estacionamiento
           </Btn>
-        )}
-      </View>
+        </View>
+      )}
 
       {!parking.openingHours && tab !== "Horarios" && (
         <Pressable
@@ -847,8 +837,8 @@ export function ParkingDetailScreen() {
           "Horarios",
           "Ubicación",
           "Reservas",
-          "Finanzas",
           "Penalizaciones",
+          "Configuración",
         ]}
         active={tab}
         onChange={setTab}
@@ -1036,8 +1026,15 @@ export function ParkingDetailScreen() {
 
       {tab === "Penalizaciones" && <ParkingNotHonoredTab parkingId={parking.id} />}
 
-      {tab === "Finanzas" && (
-        <ParkingFinanceTab parkingId={parking.id} />
+      {tab === "Configuración" && (
+        <ParkingSettingsTab
+          parking={parking}
+          onSaved={state.reload}
+          busy={busy}
+          onSuspend={() => setShowSuspend(true)}
+          onReactivate={reactivate}
+          onDelete={() => setShowDelete(true)}
+        />
       )}
 
 
@@ -1087,7 +1084,7 @@ export function ParkingDetailScreen() {
 
       {tab !== "Resumen" &&
         tab !== "Reservas" &&
-        tab !== "Finanzas" &&
+        tab !== "Configuración" &&
         tab !== "Penalizaciones" &&
         tab !== "Horarios" &&
         tab !== "Ubicación" && (

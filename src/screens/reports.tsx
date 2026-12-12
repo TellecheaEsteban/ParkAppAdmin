@@ -8,6 +8,7 @@ import { ExecutiveDashboardView } from './dashboard'
 import { reportsApi } from '../api/admin.reports.api'
 import { useParkingFilter } from '../hooks/useParkingFilter'
 import { colors, themedStyles } from '../theme'
+import { IncomeReport } from './income'
 
 type Period = 'day' | 'week' | 'month'
 
@@ -63,6 +64,8 @@ export function ReportsScreen() {
   const [date, setDate] = useState(todayUtc())
   const [busy, setBusy] = useState<'download' | 'share' | null>(null)
   const { parkingId, node: parkingFilter } = useParkingFilter()
+  // The filter only shows with 2+ parkings; then name the parking on each row.
+  const multiParking = parkingFilter != null && !parkingId
 
   const period = PERIOD_TABS[tab]
   const { label, isCurrentOrFuture } = describe(date, period)
@@ -117,10 +120,10 @@ export function ReportsScreen() {
 
   return (
     <Screen>
-      <SectionHeader title="Reportes" subtitle={view === 'Métricas' ? 'Cómo vienen tus cocheras' : 'Descargá un CSV con el resumen del período'} />
-      <Tabs tabs={['Métricas', 'Descargar']} active={view} onChange={setView} />
+      <SectionHeader title="Reportes" subtitle={view === 'Métricas' ? 'Cómo vienen tus cocheras' : view === 'Ingresos' ? 'Ingresos y reservas completadas del mes' : 'Descargá un CSV con el resumen del período'} />
+      <Tabs tabs={['Métricas', 'Ingresos', 'Descargar']} active={view} onChange={setView} />
       {parkingFilter && <View style={{ marginBottom: 12 }}>{parkingFilter}</View>}
-      {view === 'Métricas' ? <MetricsBody parkingId={parkingId} /> : (<>
+      {view === 'Métricas' ? <MetricsBody parkingId={parkingId} /> : view === 'Ingresos' ? <IncomeReport parkingId={parkingId} showParking={multiParking} /> : (<>
       <Tabs tabs={Object.keys(PERIOD_TABS)} active={tab} onChange={(t) => { setTab(t); setDate(todayUtc()) }} />
 
       <Card style={{ padding: 16, gap: 14 }}>

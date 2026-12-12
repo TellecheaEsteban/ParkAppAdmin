@@ -36,6 +36,9 @@ export interface AdminParking {
   halfDayPrice: number | null
   fullDayHours: number
   fullDayPrice: number | null
+  /** Optional long-stay prices; null = not offered. */
+  weekPrice: number | null
+  monthPrice: number | null
   /** null until the owner sets them (drivers can then book at any time). */
   openingHours: OpeningHours | null
   reservasMonth: number
@@ -81,9 +84,11 @@ export interface FinanceTotals {
 }
 
 /**
- * A parking's rates (ARS). Over halfDayHours billed hours a stay costs
- * halfDayPrice, up to fullDayHours; past that fullDayPrice per full block.
- * Day prices are null for a parking configured before they existed.
+ * A parking's rates (ARS), see Manager src/common/pricing.ts. Over
+ * halfDayHours (1–24) billed hours a stay costs halfDayPrice, up to
+ * fullDayHours (1–24); past that fullDayPrice per full block. From 7 days on
+ * weekPrice per week, from 30 days on monthPrice per month (both optional:
+ * null = not offered).
  */
 export interface ParkingRates {
   pricePerHour: number
@@ -91,19 +96,17 @@ export interface ParkingRates {
   halfDayPrice: number
   fullDayHours: number
   fullDayPrice: number
+  weekPrice: number | null
+  monthPrice: number | null
 }
 
-export interface ParkingFinance {
+/** Income of one month over the caller's parkings (or one of them). */
+export interface FinanceReport {
   month: string // YYYY-MM
-  pricePerHour: number | null
-  halfDayHours: number
-  halfDayPrice: number | null
-  fullDayHours: number
-  fullDayPrice: number | null
   totals: FinanceTotals
   previous: FinanceTotals
   daily: { day: number; revenue: number }[]
-  reservations: { id: string; user: string; vehicle: string; endedAt: string | null; hours: number; amount: number }[]
+  reservations: { id: string; parking: string; user: string; vehicle: string; endedAt: string | null; hours: number; amount: number }[]
 }
 
 export const parkingsApi = {
@@ -125,8 +128,9 @@ export const parkingsApi = {
   updateHours: (id: string, openingHours: OpeningHours) =>
     apiClient.patch<AdminParking>(`/admin/parkings/${id}/hours`, { openingHours }),
 
-  finance: (id: string, month?: string) =>
-    apiClient.get<ParkingFinance>(`/admin/parkings/${id}/finance`, { month }),
+  /** Reportes → Ingresos. No parkingId = all the caller's parkings. */
+  finance: (month: string, parkingId?: string) =>
+    apiClient.get<FinanceReport>('/admin/parkings/finance', { month, parkingId }),
 
   updatePrice: (id: string, rates: ParkingRates) =>
     apiClient.patch<AdminParking>(`/admin/parkings/${id}/price`, rates),
