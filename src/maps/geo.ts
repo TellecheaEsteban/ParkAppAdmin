@@ -1,5 +1,5 @@
 // GeoJSON Point helpers — the wire shape for a parking's location.
-// Mirrors ParkAppManager/src/common/geo.ts. Coordinates are [longitude, latitude]
+// Mirrors LugoManagerApi/src/common/geo.ts. Coordinates are [longitude, latitude]
 // (GeoJSON order), which is also MapLibre's `lngLat` order.
 import type { Coords } from "../location/useUserLocation"
 

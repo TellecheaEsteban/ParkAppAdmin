@@ -1,11 +1,11 @@
 ---
 name: parkapp-db-migrate
-description: Use when changing ParkAppManager's Prisma schema (prisma/schema.prisma — adding/removing a model or field) and applying it to the local Postgres dev database, or when reseeding ParkAppManager's demo data (prisma/seed.ts) after editing it. Covers safely stopping the user's own dev server on Windows before a schema push (frees the query-engine DLL lock), running db push + generate + seed, and what to tell the user afterward. Trigger phrases: "apply this migration", "push the schema", "reseed the db", "update the seed data", "add demo reservations/parkings/employees".
+description: Use when changing LugoManagerApi's Prisma schema (prisma/schema.prisma — adding/removing a model or field) and applying it to the local Postgres dev database, or when reseeding LugoManagerApi's demo data (prisma/seed.ts) after editing it. Covers safely stopping the user's own dev server on Windows before a schema push (frees the query-engine DLL lock), running db push + generate + seed, and what to tell the user afterward. Trigger phrases: "apply this migration", "push the schema", "reseed the db", "update the seed data", "add demo reservations/parkings/employees".
 ---
 
-# ParkApp DB schema change / reseed
+# Lugo DB schema change / reseed
 
-Applies to **ParkAppManager** (`../ParkAppManager` relative to ParkAppAdmin, or
+Applies to **LugoManagerApi** (`../LugoManagerApi` relative to LugoManager, or
 wherever it's checked out) — NestJS + Prisma 6 + local Postgres via Docker
 (host port 5442; see the `parkapp-manager-local-db` memory for connection
 details).
@@ -26,13 +26,13 @@ running API's Prisma client, so it's safe to run **without** stopping the
 user's dev server:
 
 ```bash
-cd ParkAppManager
+cd LugoManagerApi
 npx tsc --noEmit -p tsconfig.seed.json   # sanity-check seed.ts compiles
 npm run seed
 ```
 
 Reseeding wipes and rebuilds ALL data from `src/ApiRequest/*.json` in
-ParkAppAdmin plus whatever's hardcoded in `seed.ts` (demo owners, employees,
+LugoManager plus whatever's hardcoded in `seed.ts` (demo owners, employees,
 active/pending reservations, etc.) — mention that if the user has been
 poking at data manually (e.g. via DBeaver), it'll be reset.
 
@@ -43,14 +43,14 @@ poking at data manually (e.g. via DBeaver), it'll be reset.
    fails with `EPERM` until you free it:
 
    ```bash
-   powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'ParkAppManager' -and \$_.Name -eq 'node.exe' } | ForEach-Object { taskkill /PID \$_.ProcessId /T /F }"
+   powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'LugoManagerApi' -and \$_.Name -eq 'node.exe' } | ForEach-Object { taskkill /PID \$_.ProcessId /T /F }"
    ```
 
 2. **Push + regenerate** (this is a dev-only project — no formal migration
    history, just `db push`):
 
    ```bash
-   cd ParkAppManager
+   cd LugoManagerApi
    npx prisma db push --accept-data-loss
    ```
 

@@ -1,9 +1,9 @@
-# ParkAppAdmin (React Native / Expo)
+# LugoManager (React Native / Expo)
 
-Admin / back-office companion app for the ParkApp parking-reservation platform.
-Expo + React Native + TypeScript, same stack and conventions as `ParkApp`.
+Admin / back-office companion app for the Lugo parking-reservation platform.
+Expo + React Native + TypeScript, same stack and conventions as `Lugo`.
 
-Backend: **ParkAppManager** (`../ParkAppManager`, NestJS + Prisma + Postgres).
+Backend: **LugoManagerApi** (`../LugoManagerApi`, NestJS + Prisma + Postgres).
 `ADMIN_API_ENDPOINTS.md` is the contract; `src/ApiRequest/*.json` are canonical
 example payloads (and the Manager seed source).
 
@@ -65,7 +65,7 @@ Keep `EXPO_PUBLIC_AUTH_MODE` in sync with the Manager's `AUTH_MODE`.
 
 ## Maps
 
-Ported from ParkApp's stack (`@maplibre/maplibre-react-native` v11 + MapTiler +
+Ported from Lugo's stack (`@maplibre/maplibre-react-native` v11 + MapTiler +
 `expo-location`), adapted to this app's dark-only static `colors`.
 - `src/config/mapConfig.ts` — provider config + `fetchThemedMapStyle` (strips the
   MapTiler style to a minimal recolored layer set). `buildMapStyleUrl()` returns

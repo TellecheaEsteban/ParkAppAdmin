@@ -2,7 +2,7 @@
 // is a one-file swap — src/maps/ParkingLocationPicker.tsx is the only consumer,
 // screens never read these values directly.
 //
-// Ported from ParkApp/src/config/mapConfig.ts. ParkAppAdmin is dark-only, so the
+// Ported from Lugo/src/config/mapConfig.ts. LugoManager is dark-only, so the
 // light/dark branching is collapsed to a single dark style; `fetchThemedMapStyle`
 // and `shouldKeepLayer` are otherwise unchanged.
 import type { StyleSpecification } from "@maplibre/maplibre-react-native"

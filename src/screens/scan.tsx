@@ -60,7 +60,7 @@ export function ScanScreen() {
       locked.current = false
       setPhase({
         kind: 'error',
-        message: manual ? 'Ingresá solo el número de la reserva, por ejemplo 125.' : 'Ese QR no es de una reserva de ParkApp.',
+        message: manual ? 'Ingresá solo el número de la reserva, por ejemplo 125.' : 'Ese QR no es de una reserva de Lugo.',
       })
       return
     }

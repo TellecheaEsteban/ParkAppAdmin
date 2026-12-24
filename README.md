@@ -1,14 +1,14 @@
-# ParkAppAdmin (React Native / Expo)
+# LugoManager (React Native / Expo)
 
-Admin/back-office companion app for ParkApp. Same stack as
-[`ParkApp`](../ParkApp): Expo + React Native + TypeScript. See
+Admin/back-office companion app for Lugo. Same stack as
+[`Lugo`](../Lugo): Expo + React Native + TypeScript. See
 [`AGENTS.md`](./AGENTS.md) for the project structure and conventions.
 
 **This is setup only — there is no design yet.** `App.tsx` is a placeholder;
 no screens, navigation, or API domain modules exist. Do not build UI until a
 design is provided.
 
-There are two ways to work on this project, same as ParkApp:
+There are two ways to work on this project, same as Lugo:
 
 - [**Natively**](#running-natively) — install Node, the JDK and the Android
   SDK yourself.
@@ -57,7 +57,7 @@ npx expo prebuild        # generates android/ (and ios/) from app.json — these
 > `app.json` has no `icon`/`adaptiveIcon`/`favicon` entries yet — no design has
 > been provided, so the app currently builds with Expo's own default template
 > icon. Add real assets under `assets/` and wire them back into `app.json`
-> once a design exists (see `git log` on ParkApp's `app.json` for the shape).
+> once a design exists (see `git log` on Lugo's `app.json` for the shape).
 
 ### Develop
 
@@ -200,9 +200,9 @@ installed natively, and rebuilds after the first one are fast.
 Once a design is available:
 
 1. Add real app icons/splash assets to `assets/` and update `app.json`.
-2. Port ParkApp's `src/theme.tsx` / `src/nav.tsx` / `src/components.tsx`
+2. Port Lugo's `src/theme.tsx` / `src/nav.tsx` / `src/components.tsx`
    patterns (or a design-appropriate equivalent) and build out `src/screens/`.
 3. Write `ADMIN_API_ENDPOINTS.md` documenting the admin backend contract
-   (mirroring ParkApp's `API_ENDPOINTS.md`), then add domain `src/api/*.api.ts`
+   (mirroring Lugo's `API_ENDPOINTS.md`), then add domain `src/api/*.api.ts`
    modules on top of `src/api/client.ts`.
 4. Add `src/types/models.ts` for admin-specific domain types.

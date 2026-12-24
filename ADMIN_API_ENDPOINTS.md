@@ -1,4 +1,4 @@
-# Admin API Endpoints — ParkAppAdmin
+# Admin API Endpoints — LugoManager
 
 Base URL:
 
@@ -11,7 +11,7 @@ is relative to that base URL. This document lists **every** HTTP call the app
 makes (`src/api/admin.*.api.ts`) — it is the contract the admin backend must
 implement.
 
-A reference implementation lives in [`../ParkAppManager`](../ParkAppManager)
+A reference implementation lives in [`../LugoManagerApi`](../LugoManagerApi)
 (NestJS + Prisma + Postgres, seeded from `src/ApiRequest/*.json`).
 
 Conventions:
@@ -289,16 +289,16 @@ that device. When a new reservation is created, the parking's owner admin and
 every employee assigned to that parking with a registered token get a real
 Expo push notification ("Nueva reserva").
 
-## Driver booking (test/demo entry point — not part of the ParkAppAdmin contract)
+## Driver booking (test/demo entry point — not part of the LugoManager contract)
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/reservations` | `{ parkingId, driverEmail, driverName?, driverPhone?, vehiclePlate, vehicleBrand?, vehicleModel?, vehicleTypeId?, entradaPrevista, salidaPrevista, arrivalWindowMinutes? }` | minimal reservation summary |
 
 Unauthenticated, driver-identified-by-email only (no JWT, no password) — a
-deliberately minimal stand-in until ParkApp's real driver-auth + full
+deliberately minimal stand-in until Lugo's real driver-auth + full
 `PENDING→CONFIRMED→ARRIVED→ACTIVE→COMPLETED` contract (see
-`../ParkApp/API_ENDPOINTS.md`) is built. `driverName`/`driverPhone` are only
+`../Lugo/API_ENDPOINTS.md`) is built. `driverName`/`driverPhone` are only
 required the first time a given `driverEmail` books. Exists so reservation
 creation — and the push notification it triggers — can be exercised
 end-to-end today. Requires the target parking to be `ACTIVE` and to have

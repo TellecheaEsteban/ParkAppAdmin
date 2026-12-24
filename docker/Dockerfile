@@ -1,4 +1,4 @@
-# ParkAppAdmin — dev/build image
+# LugoManager — dev/build image
 #
 # Contains everything needed to run the Metro dev server and to build the
 # Android app (APK/AAB) WITHOUT installing Node, the JDK, or the Android SDK

@@ -1,11 +1,11 @@
 ---
 name: lugo-brand
-description: Lugo brand identity (logo files, color palette, light/dark usage, Auth0 login branding). Use before building or restyling any user-facing UI for Lugo / ParkApp (screens, splash, icons, login, emails, web pages), and whenever the Auth0 login page look needs changing.
+description: Lugo brand identity (logo files, color palette, light/dark usage, Auth0 login branding). Use before building or restyling any user-facing UI for Lugo / Lugo (screens, splash, icons, login, emails, web pages), and whenever the Auth0 login page look needs changing.
 ---
 
 # Lugo brand
 
-**Lugo** is the brand of the ParkApp platform (parking reservations). Wordmark:
+**Lugo** is the brand of the Lugo platform (parking reservations). Wordmark:
 lowercase "lug" + a map pin that stands in for the "o".
 
 The source of truth is the animated intro kit ("intro lugo logo nuevo indigo"):

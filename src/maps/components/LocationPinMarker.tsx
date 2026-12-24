@@ -1,7 +1,7 @@
 // Visual-only location pin rendered inside a MapLibre <Marker anchor="bottom">.
 // Positioning is handled entirely by MapLibre via the Marker's `lngLat` — this
 // component only owns what the pin looks like. Same react-native-svg pattern as
-// ParkApp/src/maps/components/ParkingMarker.tsx.
+// Lugo/src/maps/components/ParkingMarker.tsx.
 import Svg, { Path, Circle } from "react-native-svg"
 import { colors } from "../../theme"
 

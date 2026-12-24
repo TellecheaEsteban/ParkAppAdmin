@@ -134,7 +134,7 @@ create table employees (
   last_name     text not null,
   email         text not null unique,
   phone         text,
-  password_hash text, -- scrypt (see ParkAppManager/src/common/password.ts); dev logins only, null under Auth0
+  password_hash text, -- scrypt (see LugoManagerApi/src/common/password.ts); dev logins only, null under Auth0
   auth0_sub     text unique, -- Auth0 `sub`, linked the first time the employee signs in
   role          employee_role not null default 'ATTENDANT',
   status        user_status not null default 'ACTIVE',

@@ -2,7 +2,7 @@
 // Deliberately NOT MapLibre's built-in <UserLocation> component — that owns its
 // own native GPS subscription (a second location source independent of
 // expo-location), which would duplicate src/location/useUserLocation.ts.
-// Ported verbatim from ParkApp/src/maps/components/UserLocationMarker.tsx.
+// Ported verbatim from Lugo/src/maps/components/UserLocationMarker.tsx.
 import { View, StyleSheet } from "react-native"
 
 import { themedStyles } from '../../theme'

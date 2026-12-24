@@ -1,4 +1,4 @@
-// Mirrors ParkAppManager's src/auth/principal.ts — the identity + reach of the
+// Mirrors LugoManagerApi's src/auth/principal.ts — the identity + reach of the
 // signed-in admin. Screens read `principal.scope` to decide what to request;
 // they never see tokens.
 

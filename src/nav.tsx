@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
-// Same in-memory screen-stack pattern as ParkApp's src/nav.tsx — no react-navigation.
+// Same in-memory screen-stack pattern as Lugo's src/nav.tsx — no react-navigation.
 // The bottom tab bar (App.tsx) resets the stack to a tab's root screen; detail
 // screens are pushed on top, so `root` tells which tab is active.
 export type Screen =

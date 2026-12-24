@@ -1,5 +1,5 @@
 {
-  "name": "parkapp-admin",
+  "name": "lugo-manager",
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {

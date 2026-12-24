@@ -1,4 +1,4 @@
-# ParkAppAdmin — Docker helpers
+# LugoManager — Docker helpers
 #
 # Run these from anywhere (`make -C docker <target>` from the repo root, or
 # `cd docker && make <target>`). No Node/JDK/Android SDK install needed on

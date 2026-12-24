@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ParkAppAdmin",
+    "name": "LugoManager",
     "slug": "parkapp-admin",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,14 +18,14 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ParkAppAdmin usa tu ubicación para centrar el mapa al ubicar un estacionamiento."
+          "locationWhenInUsePermission": "LugoManager usa tu ubicación para centrar el mapa al ubicar un estacionamiento."
         }
       ],
       "@maplibre/maplibre-react-native",
       [
         "expo-camera",
         {
-          "cameraPermission": "ParkAppAdmin usa la cámara para escanear el QR de las reservas.",
+          "cameraPermission": "LugoManager usa la cámara para escanear el QR de las reservas.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

@@ -1,6 +1,6 @@
 // Thin abstraction around expo-location. Denied/unavailable permission never
 // blocks the app — it just falls back to a default city-center location.
-// Ported from ParkApp/src/location/useUserLocation.ts.
+// Ported from Lugo/src/location/useUserLocation.ts.
 import { useEffect, useState } from "react"
 import { Linking } from "react-native"
 import * as Location from "expo-location"

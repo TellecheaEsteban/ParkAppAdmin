@@ -1,7 +1,7 @@
 // Encapsulates "Cómo llegar" everywhere in the app. No screen should call
 // Linking.openURL for directions directly — always through this service, so
 // swapping the target (e.g. a different maps app) is a one-file change.
-// Ported verbatim from ParkApp/src/maps/navigationService.ts.
+// Ported verbatim from Lugo/src/maps/navigationService.ts.
 import { Linking } from "react-native"
 
 export const navigationService = {

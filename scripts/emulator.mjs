@@ -174,7 +174,7 @@ if (flag('latest')) {
 
 if (adb('-s', serial, 'shell', 'pm', 'path', PACKAGE).out.startsWith('package:')) {
   adb('-s', serial, 'shell', 'monkey', '-p', PACKAGE, '-c', 'android.intent.category.LAUNCHER', '1')
-  log('Opened ParkAppAdmin.')
+  log('Opened LugoManager.')
 } else {
-  log('ParkAppAdmin is not installed on this emulator yet. Run: npm run emulator:latest')
+  log('LugoManager is not installed on this emulator yet. Run: npm run emulator:latest')
 }

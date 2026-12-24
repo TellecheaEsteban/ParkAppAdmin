@@ -1,6 +1,6 @@
 // Map abstraction for picking a parking's location. Screens only ever import
 // ParkingLocationPicker from here — never MapLibre directly. Same structure as
-// ParkApp/src/maps/ParkingMap.tsx: an outer gate component that renders a
+// Lugo/src/maps/ParkingMap.tsx: an outer gate component that renders a
 // distinct state for "not configured", and an inner MapLibreView that owns the
 // map plus its loading / error / tiles-loading states.
 //
