@@ -31,7 +31,7 @@ import {
 } from "../components";
 import { parkingsApi, AdminParking } from "../api/admin.parkings.api";
 import { ParkingReservationsTab, ParkingNotHonoredTab } from "./reservations";
-import { ParkingSettingsTab, RateSummaryCard } from "./parkingSettings";
+import { ParkingSettingsTab, RateSummaryCard, EditSpotsModal } from "./parkingSettings";
 import {
   DEFAULT_OPENING_HOURS,
   OpeningHoursEditor,
@@ -662,6 +662,7 @@ export function ParkingDetailScreen() {
   // reloading, which would drop unsaved edits in the tab's other form.
   const [saved, setSaved] = useState<AdminParking | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const [editSpots, setEditSpots] = useState(false);
   const [showNewParking, setShowNewParking] = useState(false);
   // Only relevant to show the "add another parking" shortcut when this
   // parking IS the single-parking home — a multi-parking owner already has
@@ -853,18 +854,29 @@ export function ParkingDetailScreen() {
       {tab === "Resumen" && (
         <View style={{ gap: 12 }}>
           <Card style={{ padding: 16 }}>
-            <Text style={p_.sectionLabel}>Datos generales</Text>
+            <View style={p_.cardHeaderRow}>
+              <Text style={p_.sectionLabel}>Datos generales</Text>
+              <Pressable
+                onPress={() => setEditSpots(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Editar plazas"
+                style={({ pressed }) => [p_.pencilBtn, pressed && { opacity: 0.6 }]}
+              >
+                <Feather name="edit-2" size={15} color={colors.foreground} />
+              </Pressable>
+            </View>
             <View style={p_.fieldsWrap}>
               <DetailField label="Nombre comercial" value={parking.name} />
               <DetailField label="Ciudad" value={parking.city} />
               <DetailField label="Dirección" value={parking.address} />
               <DetailField label="Alta" value={parking.createdAt} />
               <DetailField
-                label="Capacidad física"
+                label="Plazas totales"
                 value={`${parking.capacity} plazas`}
               />
               <DetailField
-                label="Cap. marketplace"
+                label="Plazas para la app"
                 value={`${parking.marketplaceCapacity} plazas`}
               />
               <DetailField
@@ -1104,6 +1116,13 @@ export function ParkingDetailScreen() {
         </Card>
       )}
 
+      <EditSpotsModal
+        parking={parking}
+        visible={editSpots}
+        onClose={() => setEditSpots(false)}
+        onSaved={setSaved}
+      />
+
       <ActionModal visible={showSuspend} onClose={() => setShowSuspend(false)}>
         <View
           style={{
@@ -1272,6 +1291,21 @@ const p_ = themedStyles(() => StyleSheet.create({
     color: colors.mutedForeground,
     textTransform: "uppercase",
     letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  cardHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  pencilBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
     marginBottom: 10,
   },
   fieldsWrap: { flexDirection: "row", flexWrap: "wrap" },

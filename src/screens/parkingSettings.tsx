@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Text, StyleSheet, Alert, Pressable } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { Card, Btn, Input, MoneyInput, Toggle } from "../components";
+import { Card, Btn, Input, MoneyInput, Toggle, ActionModal } from "../components";
 import { parkingsApi, AdminParking, ParkingRates } from "../api/admin.parkings.api";
 import { colors, alpha, themedStyles } from "../theme";
 
@@ -139,7 +139,12 @@ export function RateSummaryCard({ parking, onEdit }: { parking: AdminParking; on
 }
 
 // ─── Spots form ───────────────────────────────────────────────────────────
-function SpotsCard({ parking, onSaved }: { parking: AdminParking; onSaved: (p: AdminParking) => void }) {
+/**
+ * Total spots and spots bookable from the app. Used by the "Plazas" card in
+ * Configuración and by the edit modal opened from Resumen (`onCancel` set:
+ * shows a Cancelar button and calls `onSaved` once the save went through).
+ */
+function SpotsForm({ parking, onSaved, onCancel }: { parking: AdminParking; onSaved: (p: AdminParking) => void; onCancel?: () => void }) {
   const [total, setTotal] = useState(String(parking.capacity));
   const [app, setApp] = useState(String(parking.marketplaceCapacity));
   const [error, setError] = useState<string | null>(null);
@@ -172,22 +177,96 @@ function SpotsCard({ parking, onSaved }: { parking: AdminParking; onSaved: (p: A
     }
   };
 
+  const step = (set: (v: string) => void, value: string, delta: number) => () => {
+    set(String(Math.max(0, (Number(value) || 0) + delta)));
+    setError(null);
+  };
+
   return (
-    <Card style={{ padding: 16 }}>
-      <Text style={c_.sectionLabel}>Plazas</Text>
+    <>
       <Text style={c_.fieldLabel}>Número de plazas</Text>
       <Text style={c_.hint}>Todos los lugares que tiene el estacionamiento.</Text>
-      <Input placeholder="40" value={total} onChangeText={digits(setTotal)} keyboardType="numeric" maxLength={5} editable={!saving} />
+      <View style={c_.stepRow}>
+        <StepBtn icon="minus" label="Una plaza menos" onPress={step(setTotal, total, -1)} disabled={saving || Number(total) <= 1} />
+        <View style={{ flex: 1 }}>
+          <Input placeholder="40" value={total} onChangeText={digits(setTotal)} keyboardType="numeric" maxLength={5} editable={!saving} />
+        </View>
+        <StepBtn icon="plus" label="Una plaza más" onPress={step(setTotal, total, 1)} disabled={saving} />
+      </View>
       <Text style={c_.fieldLabel}>Plazas disponibles para la app</Text>
       <Text style={c_.hint}>Cuántas de esas plazas se pueden reservar desde la app. Con 0 no recibís reservas nuevas.</Text>
-      <Input placeholder="10" value={app} onChangeText={digits(setApp)} keyboardType="numeric" maxLength={5} editable={!saving} />
+      <View style={c_.stepRow}>
+        <StepBtn icon="minus" label="Una plaza menos para la app" onPress={step(setApp, app, -1)} disabled={saving || Number(app) <= 0} />
+        <View style={{ flex: 1 }}>
+          <Input placeholder="10" value={app} onChangeText={digits(setApp)} keyboardType="numeric" maxLength={5} editable={!saving} />
+        </View>
+        <StepBtn icon="plus" label="Una plaza más para la app" onPress={step(setApp, app, 1)} disabled={saving || Number(app) >= Number(total)} />
+      </View>
       {error && <Text style={c_.error}>{error}</Text>}
-      <View style={{ marginTop: 14 }}>
+      <View style={[{ marginTop: 14 }, onCancel && c_.modalActions]}>
+        {onCancel && (
+          <Btn variant="secondary" disabled={saving} onPress={onCancel}>Cancelar</Btn>
+        )}
         <Btn variant="primary" disabled={saving || !dirty} onPress={save}>
           {saving ? "Guardando…" : "Guardar plazas"}
         </Btn>
       </View>
+    </>
+  );
+}
+
+function StepBtn({ icon, label, onPress, disabled }: { icon: "plus" | "minus"; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [c_.stepBtn, disabled && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}
+    >
+      <Feather name={icon} size={18} color={colors.foreground} />
+    </Pressable>
+  );
+}
+
+function SpotsCard({ parking, onSaved }: { parking: AdminParking; onSaved: (p: AdminParking) => void }) {
+  return (
+    <Card style={{ padding: 16 }}>
+      <Text style={c_.sectionLabel}>Plazas</Text>
+      <SpotsForm parking={parking} onSaved={onSaved} />
     </Card>
+  );
+}
+
+/** "Datos generales" pencil in Resumen: edit the spots without leaving the tab. */
+export function EditSpotsModal({
+  parking,
+  visible,
+  onClose,
+  onSaved,
+}: {
+  parking: AdminParking;
+  visible: boolean;
+  onClose: () => void;
+  onSaved: (p: AdminParking) => void;
+}) {
+  return (
+    <ActionModal visible={visible} onClose={onClose}>
+      <Text style={c_.modalTitle}>Editar plazas</Text>
+      <Text style={c_.hint}>{parking.name}</Text>
+      {/* Mounted only while open, so it starts from the saved values every time. */}
+      {visible && (
+        <SpotsForm
+          parking={parking}
+          onCancel={onClose}
+          onSaved={(p) => {
+            onSaved(p);
+            onClose();
+          }}
+        />
+      )}
+    </ActionModal>
   );
 }
 
@@ -329,4 +408,8 @@ const c_ = themedStyles(() => StyleSheet.create({
   pencil: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
   summaryPrice: { fontSize: 22, fontWeight: "800", color: colors.foreground, marginTop: 4, marginBottom: 4 },
   summaryTier: { fontSize: 13, color: colors.foreground, marginTop: 2 },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stepBtn: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  modalTitle: { fontSize: 16, fontWeight: "700", color: colors.foreground },
+  modalActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
 }));
