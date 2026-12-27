@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { View, Text, StyleSheet, Alert } from "react-native";
+import { View, Text, StyleSheet, Alert, Pressable } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import { Card, Btn, Input, MoneyInput, Toggle } from "../components";
 import { parkingsApi, AdminParking, ParkingRates } from "../api/admin.parkings.api";
 import { colors, alpha, themedStyles } from "../theme";
@@ -97,6 +98,44 @@ function rateExplanation(f: RateForm): string {
   if (f.month.on) out.push(`Desde 30 días, mes completo: ${price("month")} por mes, más el resto.`);
   if (out.length > 1) out.push("Una estadía más corta nunca cuesta más que la tarifa siguiente.");
   return out.join(" ");
+}
+
+// ─── Rate summary (read-only, "Resumen" tab) ──────────────────────────────
+/** The parking's current rates; the pencil opens the editor ("Configuración"). */
+export function RateSummaryCard({ parking, onEdit }: { parking: AdminParking; onEdit: () => void }) {
+  const tiers: string[] = [];
+  if (parking.halfDayPrice != null)
+    tiers.push(`Media jornada (más de ${parking.halfDayHours ?? 12} h): ${money(parking.halfDayPrice)}`);
+  if (parking.fullDayPrice != null)
+    tiers.push(`Jornada completa (más de ${parking.fullDayHours ?? 24} h): ${money(parking.fullDayPrice)}`);
+  if (parking.weekPrice != null) tiers.push(`Semana completa: ${money(parking.weekPrice)}`);
+  if (parking.monthPrice != null) tiers.push(`Mes completo: ${money(parking.monthPrice)}`);
+
+  return (
+    <Card style={{ padding: 16 }}>
+      <View style={c_.summaryHeader}>
+        <Text style={c_.sectionLabel}>Tarifa</Text>
+        <Pressable
+          onPress={onEdit}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Editar tarifas"
+          style={({ pressed }) => [c_.pencil, pressed && { opacity: 0.6 }]}
+        >
+          <Feather name="edit-2" size={15} color={colors.foreground} />
+        </Pressable>
+      </View>
+      {parking.pricePerHour != null && parking.pricePerHour > 0 ? (
+        <Text style={c_.summaryPrice}>{money(parking.pricePerHour)} / hora</Text>
+      ) : (
+        <Text style={c_.hint}>Todavía no cargaste el precio por hora: no se puede reservar.</Text>
+      )}
+      {tiers.map((t) => (
+        <Text key={t} style={c_.summaryTier}>{t}</Text>
+      ))}
+      <Text style={[c_.hint, { marginTop: 6 }]}>Los cambios aplican solo a reservas nuevas.</Text>
+    </Card>
+  );
 }
 
 // ─── Spots form ───────────────────────────────────────────────────────────
@@ -286,4 +325,8 @@ const c_ = themedStyles(() => StyleSheet.create({
   off: { opacity: 0.5 },
   explain: { marginTop: 14, padding: 10, borderRadius: 8, backgroundColor: alpha(colors.blue, 8), borderWidth: 1, borderColor: alpha(colors.blue, 20) },
   explainText: { fontSize: 11, lineHeight: 16, color: colors.foreground },
+  summaryHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  pencil: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  summaryPrice: { fontSize: 22, fontWeight: "800", color: colors.foreground, marginTop: 4, marginBottom: 4 },
+  summaryTier: { fontSize: 13, color: colors.foreground, marginTop: 2 },
 }));
