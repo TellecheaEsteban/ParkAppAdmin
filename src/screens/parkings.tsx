@@ -31,7 +31,7 @@ import {
 } from "../components";
 import { parkingsApi, AdminParking } from "../api/admin.parkings.api";
 import { ParkingReservationsTab, ParkingNotHonoredTab } from "./reservations";
-import { ParkingSettingsTab } from "./parkingSettings";
+import { ParkingSettingsTab, RateSummaryCard } from "./parkingSettings";
 import {
   DEFAULT_OPENING_HOURS,
   OpeningHoursEditor,
@@ -885,6 +885,11 @@ export function ParkingDetailScreen() {
               )}
             </View>
           </Card>
+
+          <RateSummaryCard
+            parking={parking}
+            onEdit={() => setTab("Configuración")}
+          />
 
           <Card style={{ padding: 16 }}>
             <Text style={p_.sectionLabel}>Ocupación en tiempo real</Text>
