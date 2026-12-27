@@ -83,7 +83,7 @@ export function IncidentDetailScreen() {
   const { params } = useNav()
   const [note, setNote] = useState('')
 
-  const state = useAsync(() => incidentsApi.getById(params.id), [params.id])
+  const state = useAsync(() => incidentsApi.getById(String(params.id)), [params.id])
 
   if (state.status === 'loading') return <Screen><LoadingBlock /></Screen>
   if (state.status === 'error') return <Screen><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>

@@ -669,7 +669,7 @@ export function ParkingDetailScreen() {
   // "Estacionamientos" for that.
   const parkingsShape = useOwnParkingsShape(principal.id);
 
-  const state = useAsync(() => parkingsApi.getById(params.id), [params.id]);
+  const state = useAsync(() => parkingsApi.getById(String(params.id)), [params.id]);
 
   // Re-sync the local pin whenever the parking (re)loads — after a save, reload
   // brings the persisted point back and "Guardar" disables again.

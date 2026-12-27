@@ -342,7 +342,7 @@ export function ReservationDetailScreen() {
   const [completeError, setCompleteError] = useState<string | null>(null)
   const [completing, setCompleting] = useState(false)
 
-  const state = useAsync(() => reservationsApi.getById(params.id), [params.id])
+  const state = useAsync(() => reservationsApi.getById(String(params.id)), [params.id])
   const decisions = useReservationDecisions(() => state.reload())
 
   if (state.status === 'loading') return <Screen><LoadingBlock /></Screen>

@@ -79,7 +79,7 @@ export function SettlementDetailScreen() {
   const [showPay, setShowPay] = useState(false)
   const [payMethod, setPayMethod] = useState('')
 
-  const state = useAsync(() => settlementsApi.getById(params.id), [params.id])
+  const state = useAsync(() => settlementsApi.getById(String(params.id)), [params.id])
 
   if (state.status === 'loading') return <Screen><LoadingBlock /></Screen>
   if (state.status === 'error') return <Screen><ErrorBlock message={state.error} onRetry={state.reload} /></Screen>
