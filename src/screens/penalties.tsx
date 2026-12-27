@@ -93,7 +93,7 @@ export function PenaltyDetailScreen() {
   const [showWaive, setShowWaive] = useState(false)
   const [waiveReason, setWaiveReason] = useState('')
 
-  const state = useAsync(() => penaltiesApi.getById(params.id), [params.id])
+  const state = useAsync(() => penaltiesApi.getById(String(params.id)), [params.id])
   const rulesState = useAsync(() => penaltiesApi.getRules(), [])
 
   if (state.status === 'loading') return <Screen><LoadingBlock /></Screen>

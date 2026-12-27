@@ -92,11 +92,60 @@ Two distinct actors:
 
 | Method | Path | Response | Notes |
 |---|---|---|---|
-| GET | `/admin/dashboard/executive` | `ExecutiveDashboard` | KPI tiles, live |
+| GET | `/admin/dashboard/executive?month=YYYY-MM` | `ExecutiveDashboard` | Reportes → Métricas for one month |
 | GET | `/admin/dashboard/operational` | `OperationalDashboard` | live ops snapshot |
+| GET | `/admin/dashboard/overstays` | `Overstays` | active stays past their exit |
 
 Both carry `scope: "own"` and are always restricted to the caller's own
 parkings — there's no platform-wide view.
+All three take an optional `?parkingId=` to narrow to one of them.
+
+**`executive`** — `month` is a calendar month in parking local time (UTC-3),
+default the current one; an invalid value → 400. Reservations count in the
+month of their booked entry (`entradaPrevista`); income, like
+`/admin/parkings/finance`, in the month of the real exit of COMPLETED ones.
+
+```jsonc
+{
+  "scope": "own",
+  "month": "2026-12", "previousMonth": "2026-11",
+  "parkingCount": 1,
+  // "Estacionamientos activos" (only with 2+ parkings), "Reservas del mes",
+  // "Completadas", "Canceladas", "No-shows". `trend` = % change vs the
+  // previous month (absent when that month had none).
+  "kpis": [{ "label": "Completadas", "value": "42", "sub": "70.0% del total", "trend": 12, "color": "green" }],
+  "occupancy": {
+    "capacity": 20,          // app spots (marketplaceCapacity; capacity if 0)
+    "avgPct": 37.5,          // average % in use over the elapsed hours of the month
+    "previousAvgPct": 31.2,
+    "peakPct": 95,           // busiest hour's average %
+    "peakAt": "2026-12-12 18:00",
+    "elapsedHours": 627
+  },
+  "demand": {               // bookings by weekday × hour of the booked entry
+    "weekdays": ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
+    "matrix": [[0, 0, 1 /* … 24 per day */]],
+    "total": 60
+  },
+  "revenueByRate": [        // COMPLETED in the month, tier by each parking's current rates
+    { "key": "hour", "label": "Por hora", "count": 30, "revenue": 90000 }
+  ]
+}
+```
+
+Occupancy uses ACTIVE and COMPLETED stays (real entry/exit when recorded,
+otherwise the booked ones). An ACTIVE stay past its booked exit only counts
+up to that exit — it is usually a missed check-out (see `overstays`).
+Older Manager builds return only `scope` + `kpis` (lifetime totals); the app
+treats every other field as optional.
+
+**`overstays`** — ACTIVE reservations whose `salidaPrevista` is already past,
+oldest first. Not tied to a month.
+
+```jsonc
+{ "count": 1, "items": [{ "id": "RES-0042", "user": "Ana Pérez", "vehicle": "AB123CD",
+  "parking": "Cochera Centro", "salidaPrevista": "2026-12-14 18:00", "overdueHours": 306 }] }
+```
 
 ## Parkings — `src/api/admin.parkings.api.ts`
 

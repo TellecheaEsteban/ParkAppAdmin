@@ -11,6 +11,35 @@ export interface DashboardKpi {
 export interface ExecutiveDashboard {
   scope: 'own'
   kpis: DashboardKpi[]
+  /** The rest is only sent by Manager builds with monthly Métricas. */
+  month?: string
+  previousMonth?: string
+  parkingCount?: number
+  occupancy?: {
+    capacity: number
+    avgPct: number
+    previousAvgPct: number
+    peakPct: number
+    peakAt: string | null
+    elapsedHours: number
+  }
+  /** Bookings by weekday (Monday first) × hour (0–23) of the booked entry. */
+  demand?: { weekdays: string[]; matrix: number[][]; total: number }
+  revenueByRate?: { key: 'hour' | 'halfDay' | 'fullDay' | 'week' | 'month'; label: string; count: number; revenue: number }[]
+}
+
+export interface Overstay {
+  id: string
+  user: string
+  vehicle: string
+  parking: string
+  salidaPrevista: string | null
+  overdueHours: number
+}
+
+export interface Overstays {
+  count: number
+  items: Overstay[]
 }
 
 export interface ActiveReservationSummary {
@@ -46,8 +75,10 @@ export interface OperationalDashboard {
 }
 
 export const dashboardApi = {
-  executive: (parkingId?: string) =>
-    apiClient.get<ExecutiveDashboard>('/admin/dashboard/executive', { parkingId }),
+  executive: (parkingId?: string, month?: string) =>
+    apiClient.get<ExecutiveDashboard>('/admin/dashboard/executive', { parkingId, month }),
+  overstays: (parkingId?: string) =>
+    apiClient.get<Overstays>('/admin/dashboard/overstays', { parkingId }),
   operational: (parkingId?: string) =>
     apiClient.get<OperationalDashboard>('/admin/dashboard/operational', { parkingId }),
 }

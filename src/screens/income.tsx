@@ -11,24 +11,25 @@ import {
 } from "../components";
 import { parkingsApi, FinanceTotals } from "../api/admin.parkings.api";
 import { useAsync } from "../hooks/useAsync";
+import { ExportReportModal } from "./reportExport";
 import { colors, alpha, themedStyles } from "../theme";
 
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
-const money = (n: number) => `$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+export const money = (n: number) => `$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
-function currentMonth(): string {
+export function currentMonth(): string {
   const d = new Date();
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function shiftMonth(month: string, delta: number): string {
+export function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function monthLabel(month: string): string {
+export function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return `${MONTHS[m - 1]} ${y}`;
 }
@@ -110,6 +111,7 @@ export function IncomeReport({ parkingId, showParking }: { parkingId?: string; s
   const [month, setMonth] = useState(currentMonth());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [exporting, setExporting] = useState(false);
 
   const state = useAsync(() => parkingsApi.finance(month, parkingId), [parkingId, month]);
 
@@ -118,6 +120,7 @@ export function IncomeReport({ parkingId, showParking }: { parkingId?: string; s
   const isCurrent = month === currentMonth();
 
   const monthBar = (
+    <>
     <View style={f_.monthBar}>
       <Pressable onPress={() => setMonth(shiftMonth(month, -1))} style={f_.monthBtn} hitSlop={8}>
         <Feather name="chevron-left" size={18} color={colors.foreground} />
@@ -132,6 +135,12 @@ export function IncomeReport({ parkingId, showParking }: { parkingId?: string; s
         <Feather name="chevron-right" size={18} color={colors.foreground} />
       </Pressable>
     </View>
+    <Pressable onPress={() => setExporting(true)} style={f_.exportBtn} hitSlop={8} accessibilityLabel="Exportar reporte CSV">
+      <Feather name="download" size={15} color={colors.primary} />
+      <Text style={f_.exportText}>Exportar CSV</Text>
+    </Pressable>
+    <ExportReportModal visible={exporting} onClose={() => setExporting(false)} month={month} parkingId={parkingId} />
+    </>
   );
 
   if (state.status === "loading")
@@ -207,6 +216,8 @@ export function IncomeReport({ parkingId, showParking }: { parkingId?: string; s
 const f_ = themedStyles(() => StyleSheet.create({
   sectionLabel: { fontSize: 11, fontWeight: "700", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
   monthBar: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 16 },
+  exportBtn: { alignSelf: "flex-end", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: alpha(colors.primary, 30) },
+  exportText: { fontSize: 12, fontWeight: "600", color: colors.primary },
   monthBtn: { padding: 6, borderRadius: 8 },
   monthText: { fontSize: 15, fontWeight: "600", color: colors.foreground, minWidth: 140, textAlign: "center" },
   kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
